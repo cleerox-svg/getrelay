@@ -62,7 +62,7 @@ export function GolfResultScreen({
         <div className="text-sm" style={{ color: 'var(--text-dim)' }}>
           Best streak x{bestStreak}
           {serverBest != null ? (
-            <span className="ml-2 font-semibold" style={{ color: 'var(--accent)' }}>
+            <span className="ml-2 font-semibold" style={{ color: 'var(--accent-text)' }}>
               Best: {serverBest.toLocaleString()}
             </span>
           ) : null}
@@ -95,7 +95,7 @@ export function GolfResultScreen({
         <button
           type="button"
           className="flex-1 rounded-xl py-3 text-[15px] font-bold"
-          style={{ background: 'var(--accent)', color: '#FFFFFF', border: 0 }}
+          style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 }}
           onClick={onPlayAgain}
         >
           Play again

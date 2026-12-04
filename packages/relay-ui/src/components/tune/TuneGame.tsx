@@ -559,7 +559,7 @@ export function TuneGame({ onFinish, genre, mode, paused, onResume, skin, skins,
             type="button"
             onClick={finishNow}
             className="mt-4 rounded-xl px-5 py-2.5 text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#FFFFFF', border: 0 }}
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 }}
           >
             Back to menu
           </button>
@@ -841,7 +841,7 @@ export function TuneGame({ onFinish, genre, mode, paused, onResume, skin, skins,
             className="mt-3 w-full rounded-xl font-bold"
             style={{
               background: 'var(--accent)',
-              color: '#FFFFFF',
+              color: 'var(--accent-ink)',
               border: 0,
               padding: '14px 16px',
               fontSize: 16,

@@ -252,6 +252,24 @@ export function todayCacheMaxAge(startTimes: (number | undefined)[], cap: number
   return ttl;
 }
 
+// Cache-control for a non-live per-game detail body: a pre-game must
+// never be browser-cached past its start; finals hold 5 minutes.
+function detailCacheControl(status: string | undefined, startTime: number | undefined): string {
+  return status === 'pre'
+    ? `public, max-age=${todayCacheMaxAge([startTime], 30)}`
+    : 'public, max-age=300';
+}
+
+// Re-wrap a caches.default hit with the cache-control we intend. The
+// Cache API returns the stored response with the zone's Browser Cache
+// TTL applied (observed `public, max-age=14400`), which would let a
+// browser hold a 30-second feed for 4 hours. Exported for tests.
+export function withCacheControl(resp: Response, cacheControl: string): Response {
+  const out = new Response(resp.body, resp);
+  out.headers.set('cache-control', cacheControl);
+  return out;
+}
+
 export function sportsRoutes() {
   const app = new Hono<{ Bindings: Env }>();
 
@@ -282,12 +300,25 @@ export function sportsRoutes() {
       // today, bypass the cache the moment a followed pre-game has
       // reached its start time — otherwise we'd serve a frozen pre-game
       // card over a now-live game.
-      if (!isToday) return cached;
+      //
+      // Cache API hits come back carrying the zone's Browser Cache TTL
+      // (observed `max-age=14400`) instead of the max-age we stored, so
+      // every cached return is re-wrapped with the intended header —
+      // otherwise the browser would hold the feed for 4 hours.
+      if (!isToday) return withCacheControl(cached, 'public, max-age=300');
       const snap = (await cached.clone().json()) as { subs?: SubGames[] };
       const stale = (snap.subs ?? []).some((s) =>
         pregameStartPassed(s.current?.status, s.current?.startTime),
       );
-      if (!stale) return cached;
+      if (!stale) {
+        const ttl = todayCacheMaxAge(
+          (snap.subs ?? [])
+            .filter((s) => s.current?.status === 'pre')
+            .map((s) => s.current?.startTime),
+          30,
+        );
+        return withCacheControl(cached, `public, max-age=${ttl}`);
+      }
     }
 
     // Pull the NHL records table once per /sports request. fetchNhl*
@@ -352,7 +383,17 @@ export function sportsRoutes() {
             : 'public, max-age=300',
       },
     });
-    if (!hasLive) {
+    // Never cache a snapshot where a followed NHL team came back with
+    // neither a game nor a previous result: in season NHL always has a
+    // previous final, so that's a failed upstream call (both lookups
+    // return null on error), and caching it pinned an empty feed for
+    // that day. NHL only: an MLB team in the offseason legitimately has
+    // neither (no card by design), and must not disable caching.
+    // Recomputing is cheap — the upstream calls are edge-cached.
+    if (
+      !hasLive &&
+      !items.some((i) => i.league === 'NHL' && i.current === null && i.previous === null)
+    ) {
       c.executionCtx.waitUntil(cache.put(cacheKey, resp.clone()));
     }
     return resp;
@@ -405,7 +446,7 @@ export function sportsRoutes() {
     if (cached) {
       const detail = (await cached.clone().json()) as { status?: string; startTime?: number };
       if (detail.status !== 'live' && !pregameStartPassed(detail.status, detail.startTime))
-        return cached;
+        return withCacheControl(cached, detailCacheControl(detail.status, detail.startTime));
     }
     const detail = await fetchNhlDetail(id, ourAbbr);
     if (!detail) return c.json({ error: 'not found' }, 404);
@@ -415,9 +456,7 @@ export function sportsRoutes() {
         'content-type': 'application/json',
         'cache-control': live
           ? 'no-store'
-          : detail.status === 'pre'
-            ? `public, max-age=${todayCacheMaxAge([detail.startTime], 30)}`
-            : 'public, max-age=300',
+          : detailCacheControl(detail.status, detail.startTime),
       },
     });
     if (!live) c.executionCtx.waitUntil(cache.put(cacheKey, resp.clone()));
@@ -436,7 +475,7 @@ export function sportsRoutes() {
     if (cached) {
       const detail = (await cached.clone().json()) as { status?: string; startTime?: number };
       if (detail.status !== 'live' && !pregameStartPassed(detail.status, detail.startTime))
-        return cached;
+        return withCacheControl(cached, detailCacheControl(detail.status, detail.startTime));
     }
     const detail = await fetchMlbDetail(id, Number(ourTeamId) || Number(DEFAULT_MLB_ID));
     if (!detail) return c.json({ error: 'not found' }, 404);
@@ -446,9 +485,7 @@ export function sportsRoutes() {
         'content-type': 'application/json',
         'cache-control': live
           ? 'no-store'
-          : detail.status === 'pre'
-            ? `public, max-age=${todayCacheMaxAge([detail.startTime], 30)}`
-            : 'public, max-age=300',
+          : detailCacheControl(detail.status, detail.startTime),
       },
     });
     if (!live) c.executionCtx.waitUntil(cache.put(cacheKey, resp.clone()));
@@ -473,17 +510,18 @@ export function sportsRoutes() {
   //      elsewhere in this file; every upstream call is best-effort so a
   //      single bad response degrades to an empty section, not a 500. ----
   app.get('/sports/stats', async (c) => {
-    const season = Number(todayInToronto().slice(0, 4));
-    const [nhlStand, mlbStand, nhlLead, mlbLead] = await Promise.all([
+    const [nhlStand, nhlLead, mlb] = await Promise.all([
       fetchNhlStandings(),
-      fetchMlbStandings(season),
       fetchNhlLeaders(),
-      fetchMlbLeaders(season),
+      fetchMlbStats(todayInToronto()),
     ]);
     c.header('cache-control', 'public, max-age=600');
     return c.json({
-      standings: [...nhlStand, ...mlbStand],
-      leaders: [...nhlLead, ...mlbLead],
+      standings: [...nhlStand, ...mlb.standings],
+      leaders: [...nhlLead, ...mlb.leaders],
+      // Season the MLB section actually covers (the previous year
+      // during the offseason) so the UI can label it.
+      seasons: { MLB: mlb.season },
     });
   });
 
@@ -718,43 +756,97 @@ async function fetchNhlLeaders(): Promise<LeaderList[]> {
   }
 }
 
+// MLB section of /sports/stats. The Toronto calendar year is the
+// in-season guess; when its standings are empty (offseason Jan–Mar
+// before Opening Day, or 0-0 placeholder rows) both standings and
+// leaders fall back to the previous season. That costs two extra
+// upstream calls only in that window, and both are edge-cached.
+async function fetchMlbStats(
+  todayYmd: string,
+): Promise<{ season: number; standings: StandingGroup[]; leaders: LeaderList[] }> {
+  const year = Number(todayYmd.slice(0, 4));
+  const month = Number(todayYmd.slice(5, 7));
+  const [standings, leaders] = await Promise.all([
+    fetchMlbStandings(year),
+    fetchMlbLeaders(year),
+  ]);
+  // Only Jan–Mar can legitimately have no games yet. From April on an
+  // empty result is an upstream failure, never "offseason": falling back
+  // then would serve last season's numbers labelled as a final.
+  if (hasPlayedGames(standings) || month > 3) return { season: year, standings, leaders };
+  const prev = year - 1;
+  const [pStandings, pLeaders] = await Promise.all([
+    fetchMlbStandings(prev),
+    fetchMlbLeaders(prev),
+  ]);
+  if (!hasPlayedGames(pStandings) && pLeaders.length === 0) {
+    // Neither season has data (upstream outage) — return whatever the
+    // current year produced rather than an empty prior season.
+    return { season: year, standings, leaders };
+  }
+  return { season: prev, standings: pStandings, leaders: pLeaders };
+}
+
+function hasPlayedGames(groups: StandingGroup[]): boolean {
+  return groups.some((g) => g.rows.some((r) => r.wins + r.losses > 0));
+}
+
 async function fetchMlbLeaders(season: number): Promise<LeaderList[]> {
   try {
+    // statGroup=hitting matters: without it battingAverage comes back
+    // once per stat group (hitting, pitching = opponents' average,
+    // catching), and the pitching list is not what "Batting Avg" means.
     const r = await fetch(
-      `https://statsapi.mlb.com/api/v1/stats/leaders?leaderCategories=homeRuns,battingAverage&sportId=1&season=${season}&limit=5`,
+      `https://statsapi.mlb.com/api/v1/stats/leaders?leaderCategories=homeRuns,battingAverage&sportId=1&season=${season}&limit=5&statGroup=hitting`,
       { cf: { cacheTtl: 600 } } as RequestInit,
     );
     if (!r.ok) return [];
-    const data = (await r.json()) as {
-      leaderCategories?: {
-        leaderCategory?: string;
-        leaders?: {
-          rank?: number;
-          value?: string;
-          person?: { fullName?: string };
-          team?: { name?: string };
-        }[];
-      }[];
-    };
-    const labelMap: Record<string, string> = {
-      homeRuns: 'Home Runs',
-      battingAverage: 'Batting Avg',
-    };
-    const lists: LeaderList[] = [];
-    for (const cat of data.leaderCategories ?? []) {
-      const rows = (cat.leaders ?? []).slice(0, 5).map((l, i) => ({
-        rank: l.rank ?? i + 1,
-        name: l.person?.fullName ?? '',
-        team: l.team?.name ?? '',
-        value: String(l.value ?? ''),
-      }));
-      const cat_ = cat.leaderCategory ?? '';
-      if (rows.length) lists.push({ league: 'MLB', category: labelMap[cat_] ?? cat_, rows });
-    }
-    return lists;
+    return parseMlbLeaders(await r.json());
   } catch {
     return [];
   }
+}
+
+const MLB_LEADER_LABELS: Record<string, string> = {
+  homeRuns: 'Home Runs',
+  battingAverage: 'Batting Avg',
+};
+
+// Parse statsapi /stats/leaders. The payload's array is `leagueLeaders`
+// (NOT `leaderCategories`, which is only the query param name); each
+// entry carries leaderCategory + statGroup. Keeps hitting-group entries
+// (entries without a statGroup are accepted) and one list per category,
+// first occurrence wins. Exported for tests.
+export function parseMlbLeaders(data: unknown): LeaderList[] {
+  const d = data as {
+    leagueLeaders?: {
+      leaderCategory?: string;
+      statGroup?: string;
+      leaders?: {
+        rank?: number;
+        value?: string;
+        person?: { fullName?: string };
+        team?: { name?: string };
+      }[];
+    }[];
+  } | null;
+  const lists: LeaderList[] = [];
+  const seen = new Set<string>();
+  for (const cat of d?.leagueLeaders ?? []) {
+    if (cat.statGroup && cat.statGroup !== 'hitting') continue;
+    const key = cat.leaderCategory ?? '';
+    if (!key || seen.has(key)) continue;
+    const rows = (cat.leaders ?? []).slice(0, 5).map((l, i) => ({
+      rank: l.rank ?? i + 1,
+      name: l.person?.fullName ?? '',
+      team: l.team?.name ?? '',
+      value: String(l.value ?? ''),
+    }));
+    if (!rows.length) continue;
+    seen.add(key);
+    lists.push({ league: 'MLB', category: MLB_LEADER_LABELS[key] ?? key, rows });
+  }
+  return lists;
 }
 
 interface SubRow {
@@ -1024,8 +1116,11 @@ async function fetchNhlForTeam(
     // can sit on "PRE" minutes after puck drop — so we no longer
     // trust it for status / score. The overlay below pulls those
     // from gamecenter, which is the canonical live source.
+    // `week/{ymd}` is the 7 days STARTING at ymd. It used to be
+    // `week/now`, which starts today, so picking an earlier day in the
+    // day strip (e.g. Wednesday's game on a Friday) never found it.
     const r = await fetch(
-      `https://api-web.nhle.com/v1/club-schedule/${abbr}/week/now`,
+      `https://api-web.nhle.com/v1/club-schedule/${abbr}/week/${ymd}`,
       { cf: { cacheTtl: 30 } } as RequestInit,
     );
     if (!r.ok) return null;
@@ -1375,9 +1470,38 @@ async function fetchMlbLiveState(gamePk: string): Promise<LiveMlbState | null> {
   }
 }
 
-async function fetchMlbPrevious(teamKey: string, beforeYmd: string): Promise<Game | null> {
+// Most recent final for an MLB team strictly before `beforeYmd`.
+// Exported for tests.
+export async function fetchMlbPrevious(teamKey: string, beforeYmd: string): Promise<Game | null> {
   const teamId = Number(teamKey);
   if (!Number.isFinite(teamId)) return null;
+  // Offseason: nothing final in the last 14 days → null, so a followed
+  // MLB team shows no card on the Scores tab (product decision).
+  return fetchMlbPreviousRecent(teamId, beforeYmd);
+}
+
+// Pick the latest final strictly before `beforeYmd` from schedule dates.
+function latestMlbFinal(
+  dates: { date?: string; games?: MlbRawGame[] }[] | undefined,
+  beforeYmd: string,
+): MlbRawGame | null {
+  let best: MlbRawGame | null = null;
+  for (const d of dates ?? []) {
+    for (const g of d.games ?? []) {
+      if (!g.gameDate) continue;
+      // Skip today — we want games strictly before today.
+      const ymdOfGame = (g.officialDate ?? d.date ?? g.gameDate).slice(0, 10);
+      if (ymdOfGame >= beforeYmd) continue;
+      const abs = g.status?.abstractGameState ?? '';
+      const det = g.status?.detailedState ?? '';
+      if (!(abs === 'Final' || det === 'Final' || det === 'Game Over')) continue;
+      if (!best || (best.gameDate ?? '') < g.gameDate) best = g;
+    }
+  }
+  return best;
+}
+
+async function fetchMlbPreviousRecent(teamId: number, beforeYmd: string): Promise<Game | null> {
   try {
     // 14-day backstop covers regular-season off days and post-season
     // travel days. The schedule API will return only days that have
@@ -1393,23 +1517,8 @@ async function fetchMlbPrevious(teamKey: string, beforeYmd: string): Promise<Gam
     const data = (await r.json()) as {
       dates?: { date?: string; games?: MlbRawGame[] }[];
     };
-    const candidates: MlbRawGame[] = [];
-    for (const d of data.dates ?? []) {
-      for (const g of d.games ?? []) {
-        if (!g.gameDate) continue;
-        // Skip today — we want games strictly before today.
-        const ymdOfGame = (g.gameDate ?? '').slice(0, 10);
-        if (ymdOfGame >= beforeYmd) continue;
-        const abs = g.status?.abstractGameState ?? '';
-        const det = g.status?.detailedState ?? '';
-        if (abs === 'Final' || det === 'Final' || det === 'Game Over') {
-          candidates.push(g);
-        }
-      }
-    }
-    if (candidates.length === 0) return null;
-    candidates.sort((a, b) => (a.gameDate ?? '').localeCompare(b.gameDate ?? ''));
-    return parseMlbGame(candidates[candidates.length - 1]!, teamId);
+    const g = latestMlbFinal(data.dates, beforeYmd);
+    return g ? parseMlbGame(g, teamId) : null;
   } catch {
     return null;
   }
@@ -1452,6 +1561,7 @@ interface MlbSeriesStatus {
 interface MlbRawGame {
   gamePk?: number;
   gameDate?: string;
+  officialDate?: string; // YYYY-MM-DD local game date
   gameType?: string; // "R" regular, "F"/"D"/"L"/"W" postseason rounds
   seriesDescription?: string;
   seriesGameNumber?: number;

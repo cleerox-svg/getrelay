@@ -8,7 +8,7 @@ interface Props {
   deliveredCount?: number;
   readCount?: number;
   totalRecipients?: number;
-  onAccent?: boolean; // when rendered on an iOS-blue bubble
+  onAccent?: boolean; // when rendered on an accent-filled (sent) bubble
 }
 
 // Single check for delivered, double check for read. Both green when
@@ -22,9 +22,16 @@ export function Receipt({
   totalRecipients,
   onAccent = false,
 }: Props) {
-  const inactive = onAccent ? 'rgba(255,255,255,0.45)' : '#C7C7CC';
+  // On the sent bubble the glyphs use --accent-ink (white in classic) so
+  // they stay legible on every palette's accent fill.
+  const inactive = onAccent
+    ? 'color-mix(in srgb, var(--accent-ink) 45%, transparent)'
+    : '#C7C7CC';
   const active = '#34C759'; // iOS systemGreen
-  const dimDelivered = onAccent ? '#FFFFFF' : '#8E8E93';
+  // "Read" on the accent bubble: green, unless the palette's accent is
+  // itself green (Mono Lime), which overrides this token.
+  const activeOnAccent = 'var(--receipt-read-on-accent, #34C759)';
+  const dimDelivered = onAccent ? 'var(--accent-ink)' : '#8E8E93';
 
   // Group-aware: "all delivered" means every receipt row has a
   // delivered_at; "all read" means every row has a read_at. For 1to1
@@ -50,12 +57,12 @@ export function Receipt({
   // First check: shown for any-delivered (anyone has it). Colored
   // when all delivered, gray when only some.
   const showFirstCheck = delivered;
-  const firstColor = allDelivered ? (onAccent ? '#FFFFFF' : active) : dimDelivered;
+  const firstColor = allDelivered ? (onAccent ? 'var(--accent-ink)' : active) : dimDelivered;
 
   // Second check: shown for any-read. Colored when all read, gray
   // when only some have read (overlays the first check).
   const showSecondCheck = read || partialRead;
-  const secondColor = allRead ? active : dimDelivered;
+  const secondColor = allRead ? (onAccent ? activeOnAccent : active) : dimDelivered;
 
   return (
     <span

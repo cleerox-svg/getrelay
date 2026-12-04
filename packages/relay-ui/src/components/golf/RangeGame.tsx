@@ -610,7 +610,7 @@ export function RangeGame({
                 <span className="text-[13px] tabular-nums" style={{ color: 'var(--text-dim)' }}>
                   {target ? `${target.d}yd` : '—'}
                 </span>
-                <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
+                <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--accent-text)' }}>
                   {totalScore.toLocaleString()}
                 </span>
                 <button
@@ -863,7 +863,7 @@ export function RangeGame({
                 fontSize: 15,
                 fontWeight: 700,
                 background: 'var(--accent)',
-                color: '#FFFFFF',
+                color: 'var(--accent-ink)',
               }}
             >
               Resume

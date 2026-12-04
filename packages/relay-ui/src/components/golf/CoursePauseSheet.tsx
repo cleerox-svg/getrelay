@@ -133,8 +133,8 @@ export function CoursePauseSheet({
           <button
             type="button"
             onClick={onResume}
-            className="w-full rounded-xl px-5 py-3 text-sm font-bold text-white"
-            style={{ background: 'var(--accent)', border: 0 }}
+            className="w-full rounded-xl px-5 py-3 text-sm font-bold"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 }}
           >
             Resume
           </button>

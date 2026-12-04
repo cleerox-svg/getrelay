@@ -342,7 +342,7 @@ function ScoresTab({
           <div className="text-base mb-2">No teams followed yet</div>
           <div className="text-sm">
             Pick teams in{' '}
-            <Link to="/settings/sports" style={{ color: 'var(--accent)' }}>
+            <Link to="/settings/sports" style={{ color: 'var(--accent-text)' }}>
               Profile → Sports
             </Link>{' '}
             to see scores here.
@@ -355,7 +355,26 @@ function ScoresTab({
         <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
           <div className="text-sm">No games for your teams on this day.</div>
         </Block>
-      ) : null}
+      ) : selectedDate === today && loaded ? (
+        // The user follows teams but none has a game today or a recent
+        // result to show (e.g. only MLB teams in the offseason, an
+        // upstream hiccup, or a brand-new team with no finals yet).
+        // Never render a blank page here.
+        <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
+          <div className="text-base mb-2">No games today for your teams</div>
+          <div className="text-sm">
+            Pick another day above, or manage teams in{' '}
+            <Link to="/settings/sports" style={{ color: 'var(--accent-text)' }}>
+              Profile → Sports
+            </Link>
+            .
+          </div>
+        </Block>
+      ) : (
+        <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
+          <div className="text-sm">Loading…</div>
+        </Block>
+      )}
     </>
   );
 }

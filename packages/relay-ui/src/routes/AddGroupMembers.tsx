@@ -114,7 +114,7 @@ export function AddGroupMembers() {
             onClick={submit}
             disabled={!canAdd}
             className="px-3 font-semibold disabled:opacity-40"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             {busy ? '…' : 'Add'}
           </button>
@@ -134,7 +134,7 @@ export function AddGroupMembers() {
       </List>
 
       {error ? (
-        <Block className="text-center text-sm" style={{ color: 'var(--ping)' }}>
+        <Block className="text-center text-sm" style={{ color: 'var(--danger)' }}>
           {error}
         </Block>
       ) : null}

@@ -291,6 +291,15 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Per-section empty state when one half of a league's stats is missing.
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-sm" style={{ marginTop: 16, color: 'var(--text-dim)' }}>
+      {children}
+    </div>
+  );
+}
+
 // NHL / MLB sub-toggle inside the Stats page. Mirrors the Scores/News/Stats
 // segmented control so the nesting reads consistently. Defaults to NHL.
 function LeagueToggle({ league, onChange }: { league: League; onChange: (l: League) => void }) {
@@ -394,6 +403,12 @@ export function SportsStats() {
 
   const standings = data.standings.filter((g) => g.league === league);
   const leaders = data.leaders.filter((l) => l.league === league);
+  // In the MLB offseason the worker serves last season's numbers; say so.
+  const mlbSeason = data.seasons?.MLB;
+  const seasonNote =
+    league === 'MLB' && mlbSeason && mlbSeason < new Date().getFullYear()
+      ? ` · ${mlbSeason} final`
+      : '';
 
   return (
     <>
@@ -404,11 +419,15 @@ export function SportsStats() {
       >
         {standings.length === 0 && leaders.length === 0 ? (
           <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
-            <div className="text-sm">No {league} stats available right now.</div>
+            <div className="text-sm">No {league} standings or leaders available right now.</div>
           </Block>
         ) : (
           <>
-            {standings.length > 0 ? <SectionLabel>Standings</SectionLabel> : null}
+            {standings.length > 0 ? (
+              <SectionLabel>Standings{seasonNote}</SectionLabel>
+            ) : (
+              <EmptyNote>{league} standings aren’t available right now.</EmptyNote>
+            )}
             {standings.map((g) => (
               <StandingsCard
                 key={`${g.league}-${g.division}`}
@@ -418,7 +437,11 @@ export function SportsStats() {
                 onSort={handleSort}
               />
             ))}
-            {leaders.length > 0 ? <SectionLabel>League leaders</SectionLabel> : null}
+            {leaders.length > 0 ? (
+              <SectionLabel>League leaders{seasonNote}</SectionLabel>
+            ) : (
+              <EmptyNote>{league} league leaders aren’t available right now.</EmptyNote>
+            )}
             {leaders.map((l) => (
               <LeadersCard key={`${l.league}-${l.category}`} list={l} />
             ))}

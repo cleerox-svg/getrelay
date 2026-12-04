@@ -308,7 +308,7 @@ export function GolfTournaments({ onPlay, pendingResult, onResultConsumed }: Pro
           </div>
         ) : null}
         {submitState === 'error' && current ? (
-          <div className="px-4 pb-2 text-[13px]" style={{ color: 'var(--ping)' }}>
+          <div className="px-4 pb-2 text-[13px]" style={{ color: 'var(--danger)' }}>
             Couldn’t submit.
             <RetryButton
               className="ml-2"

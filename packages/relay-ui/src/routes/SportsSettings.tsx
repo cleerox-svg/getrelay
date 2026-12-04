@@ -156,7 +156,7 @@ export function SportsSettings() {
         <Block
           inset
           className="!mt-2 text-center text-sm"
-          style={{ color: 'var(--ping)' }}
+          style={{ color: 'var(--danger)' }}
         >
           Couldn't save changes: {saveError}. Try again in a moment.
         </Block>

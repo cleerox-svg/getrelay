@@ -6,7 +6,7 @@ export function PingChip() {
         alignItems: 'center',
         gap: 6,
         background: 'var(--ping)',
-        color: '#FFFFFF',
+        color: 'var(--ping-ink)',
         padding: '6px 12px',
         borderRadius: 999,
         fontWeight: 700,

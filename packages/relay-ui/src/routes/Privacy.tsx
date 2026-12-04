@@ -17,7 +17,7 @@ export function Privacy() {
         lineHeight: 1.55,
       }}
     >
-      <Link to="/" style={{ color: 'var(--accent)', fontSize: 14 }}>
+      <Link to="/" style={{ color: 'var(--accent-text)', fontSize: 14 }}>
         ← Back to Relay
       </Link>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginTop: 16 }}>Privacy Policy</h1>
@@ -151,7 +151,7 @@ export function Privacy() {
       </h2>
       <p>
         You can export, correct, or delete your data by emailing{' '}
-        <a href="mailto:cleerox@gmail.com" style={{ color: 'var(--accent)' }}>
+        <a href="mailto:cleerox@gmail.com" style={{ color: 'var(--accent-text)' }}>
           cleerox@gmail.com
         </a>
         . If you're in a jurisdiction that grants additional rights (GDPR in
@@ -164,7 +164,7 @@ export function Privacy() {
       </h2>
       <p>
         Questions or concerns? Email{' '}
-        <a href="mailto:cleerox@gmail.com" style={{ color: 'var(--accent)' }}>
+        <a href="mailto:cleerox@gmail.com" style={{ color: 'var(--accent-text)' }}>
           cleerox@gmail.com
         </a>
         .

@@ -91,7 +91,7 @@ export function FogPausePrompt({ roundNo, rounds, score, onResume, onEnd }: Prop
             fontSize: 15,
             fontWeight: 700,
             background: 'var(--accent)',
-            color: '#FFFFFF',
+            color: 'var(--accent-ink)',
           }}
         >
           Resume

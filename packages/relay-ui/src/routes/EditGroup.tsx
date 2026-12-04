@@ -147,7 +147,7 @@ export function EditGroup() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadingAvatar}
             className="text-sm font-medium"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             {uploadingAvatar
               ? 'Uploading…'
@@ -161,7 +161,7 @@ export function EditGroup() {
               onClick={clearAvatar}
               disabled={uploadingAvatar}
               className="text-sm font-medium"
-              style={{ color: 'var(--ping)' }}
+              style={{ color: 'var(--danger)' }}
             >
               Remove
             </button>
@@ -183,7 +183,7 @@ export function EditGroup() {
       </List>
 
       {error ? (
-        <Block className="text-center text-sm" style={{ color: 'var(--ping)' }}>
+        <Block className="text-center text-sm" style={{ color: 'var(--danger)' }}>
           {error}
         </Block>
       ) : null}

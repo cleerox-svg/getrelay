@@ -88,7 +88,7 @@ export function AddContact() {
         />
       </List>
       {error ? (
-        <Block className="text-center text-sm" style={{ color: 'var(--ping)' }}>
+        <Block className="text-center text-sm" style={{ color: 'var(--danger)' }}>
           {error}
         </Block>
       ) : null}

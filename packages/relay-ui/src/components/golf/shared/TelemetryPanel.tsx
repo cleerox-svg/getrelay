@@ -141,7 +141,7 @@ export function TelemetryPanel({
               borderRadius: 8,
               border: '1px solid var(--separator)',
               background: 'var(--accent)',
-              color: '#fff',
+              color: 'var(--accent-ink)',
               fontSize: 12,
               fontWeight: 700,
               padding: '6px 0',

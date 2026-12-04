@@ -87,7 +87,7 @@ export function GolfLeaderboard({ refreshKey = 0, game = 'golf' }: Props) {
           <button
             type="button"
             className="block mx-auto mt-2 font-semibold"
-            style={{ color: 'var(--accent)', background: 'transparent', border: 0 }}
+            style={{ color: 'var(--accent-text)', background: 'transparent', border: 0 }}
             onClick={() => setAttempt((a) => a + 1)}
           >
             Retry

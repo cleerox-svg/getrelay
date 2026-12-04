@@ -37,7 +37,15 @@ import {
   type NativePushState,
 } from '../lib/native-push';
 import { useStore } from '../lib/store';
-import { getTheme, setTheme, type ThemeMode } from '../lib/theme';
+import {
+  PALETTES,
+  getPalette,
+  getTheme,
+  setPalette,
+  setTheme,
+  type Palette,
+  type ThemeMode,
+} from '../lib/theme';
 import { useAudioPrefs } from '../lib/audio';
 
 export function Profile() {
@@ -51,6 +59,7 @@ export function Profile() {
   const [uploading, setUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>('auto');
+  const [palette, setPaletteState] = useState<Palette>(() => getPalette());
   const [pushState, setPushState] = useState<PushState>('unsubscribed');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
@@ -255,7 +264,7 @@ export function Profile() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
             className="text-sm font-medium"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             {uploading ? 'Uploading…' : me.avatarUrl ? 'Change photo' : 'Add photo'}
           </button>
@@ -264,14 +273,14 @@ export function Profile() {
               onClick={clearAvatar}
               disabled={uploading}
               className="text-sm font-medium"
-              style={{ color: 'var(--ping)' }}
+              style={{ color: 'var(--danger)' }}
             >
               Remove
             </button>
           ) : null}
         </div>
         {avatarError ? (
-          <div className="text-xs" style={{ color: 'var(--ping)' }}>
+          <div className="text-xs" style={{ color: 'var(--danger)' }}>
             {avatarError}
           </div>
         ) : null}
@@ -280,7 +289,7 @@ export function Profile() {
           {me.email}
         </div>
         {me.isAdmin ? (
-          <div className="text-xs font-semibold mt-1" style={{ color: 'var(--accent)' }}>
+          <div className="text-xs font-semibold mt-1" style={{ color: 'var(--accent-text)' }}>
             ★ Platform admin
           </div>
         ) : null}
@@ -294,7 +303,7 @@ export function Profile() {
             <button
               onClick={() => navigator.clipboard.writeText(me.pin).catch(() => undefined)}
               className="text-sm font-medium"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               Copy
             </button>
@@ -368,7 +377,7 @@ export function Profile() {
                   />
                 </div>
                 {nativeError ? (
-                  <div className="text-xs mt-2" style={{ color: 'var(--ping)' }}>
+                  <div className="text-xs mt-2" style={{ color: 'var(--danger)' }}>
                     {nativeError}
                   </div>
                 ) : null}
@@ -378,7 +387,7 @@ export function Profile() {
                       onClick={runPushTest}
                       disabled={testing}
                       className="text-sm font-medium disabled:opacity-50"
-                      style={{ color: 'var(--accent)' }}
+                      style={{ color: 'var(--accent-text)' }}
                     >
                       {testing ? 'Sending…' : 'Send test notification'}
                     </button>
@@ -389,7 +398,7 @@ export function Profile() {
                         ) : (
                           testResults.map((r, i) => (
                             <div key={i} style={{ marginTop: 4 }}>
-                              <span style={{ color: r.ok ? 'var(--online)' : 'var(--ping)' }}>
+                              <span style={{ color: r.ok ? 'var(--online)' : 'var(--danger)' }}>
                                 {r.ok ? '✓' : '✗'}
                               </span>{' '}
                               <code>{r.endpointHost}</code> · HTTP {r.status}
@@ -496,7 +505,7 @@ export function Profile() {
               />
             </div>
               {pushError ? (
-                <div className="text-xs mt-2" style={{ color: 'var(--ping)' }}>
+                <div className="text-xs mt-2" style={{ color: 'var(--danger)' }}>
                   {pushError}
                 </div>
               ) : null}
@@ -506,7 +515,7 @@ export function Profile() {
                     onClick={runPushTest}
                     disabled={testing}
                     className="text-sm font-medium disabled:opacity-50"
-                    style={{ color: 'var(--accent)' }}
+                    style={{ color: 'var(--accent-text)' }}
                   >
                     {testing ? 'Sending…' : 'Send test notification'}
                   </button>
@@ -517,7 +526,7 @@ export function Profile() {
                       ) : (
                         testResults.map((r, i) => (
                           <div key={i} style={{ marginTop: 4 }}>
-                            <span style={{ color: r.ok ? 'var(--online)' : 'var(--ping)' }}>
+                            <span style={{ color: r.ok ? 'var(--online)' : 'var(--danger)' }}>
                               {r.ok ? '✓' : '✗'}
                             </span>{' '}
                             <code>{r.endpointHost}</code> · HTTP {r.status}
@@ -565,23 +574,119 @@ export function Profile() {
 
       <BlockTitle>Appearance</BlockTitle>
       <Block strong inset className="!py-3">
-        <Segmented strong>
-          {(['auto', 'light', 'dark'] as ThemeMode[]).map((m) => (
-            <SegmentedButton
-              key={m}
-              active={themeMode === m}
-              onClick={() => {
-                setThemeMode(m);
-                setTheme(m);
-              }}
-            >
-              {m === 'auto' ? 'Auto' : m === 'light' ? 'Light' : 'Dark'}
-            </SegmentedButton>
-          ))}
-        </Segmented>
-        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
-          Auto follows your device's setting.
+        <div className="font-medium mb-2" id="colour-theme-label">
+          Colour theme
         </div>
+        <div
+          role="group"
+          aria-labelledby="colour-theme-label"
+          className="grid grid-cols-2 gap-2"
+        >
+          {PALETTES.map((p) => {
+            const selected = palette === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${p.name} colour theme${selected ? ', selected' : ''}`}
+                onClick={() => {
+                  setPaletteState(p.id);
+                  setPalette(p.id);
+                }}
+                className="flex items-center gap-2.5 text-left"
+                style={{
+                  minHeight: 48,
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'var(--page-bg)',
+                  color: 'var(--text)',
+                  border: selected
+                    ? '2px solid var(--accent)'
+                    : '1px solid var(--separator, rgba(0,0,0,0.1))',
+                  // Keep the label from shifting when the border thickens.
+                  margin: selected ? 0 : 1,
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="relative inline-flex items-center justify-center flex-none"
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 8,
+                    // Classic follows Auto/Light/Dark, so show both halves.
+                    background:
+                      p.pageBg ?? 'linear-gradient(135deg, #FFFFFF 50%, #000000 50%)',
+                    boxShadow: 'inset 0 0 0 1px rgba(127,127,127,0.35)',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 999,
+                      background: p.accent,
+                    }}
+                  />
+                </span>
+                <span className="flex-1 min-w-0 text-[13px] font-medium leading-tight">
+                  {p.name}
+                </span>
+                {selected ? (
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    className="flex-none"
+                  >
+                    <path
+                      d="M2 7.5 L5.5 11 L12 3.5"
+                      stroke="var(--accent-text)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {palette === 'classic' ? (
+          <div
+            className="mt-4 pt-3"
+            style={{ borderTop: '1px solid var(--separator, rgba(0,0,0,0.08))' }}
+          >
+            <div className="font-medium mb-1">Mode</div>
+            <Segmented strong>
+              {(['auto', 'light', 'dark'] as ThemeMode[]).map((m) => (
+                <SegmentedButton
+                  key={m}
+                  active={themeMode === m}
+                  onClick={() => {
+                    setThemeMode(m);
+                    setTheme(m);
+                  }}
+                >
+                  {m === 'auto' ? 'Auto' : m === 'light' ? 'Light' : 'Dark'}
+                </SegmentedButton>
+              ))}
+            </Segmented>
+            <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
+              Auto follows your device's setting.
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
+            {palette === 'daylight'
+              ? 'Daylight is a light theme. Pick Default to follow your device.'
+              : 'This theme is always dark. Pick Default to follow your device.'}
+          </div>
+        )}
         <div
           className="mt-4 pt-3"
           style={{ borderTop: '1px solid var(--separator, rgba(0,0,0,0.08))' }}
@@ -682,7 +787,7 @@ export function Profile() {
         <div className="flex items-baseline gap-2 mb-1">
           <span
             className="text-[10px] font-bold tracking-wider px-1.5 py-[1px] rounded-sm"
-            style={{ background: 'var(--accent)', color: '#FFFFFF', letterSpacing: 1 }}
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', letterSpacing: 1 }}
           >
             BETA
           </span>
@@ -698,7 +803,7 @@ export function Profile() {
             href="/privacy"
             target="_blank"
             rel="noreferrer"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             Privacy policy
           </a>
@@ -725,7 +830,7 @@ export function Profile() {
           />
         </div>
         {feedShareError ? (
-          <div className="text-xs mt-2" style={{ color: 'var(--ping)' }}>
+          <div className="text-xs mt-2" style={{ color: 'var(--danger)' }}>
             Couldn't save that ({feedShareError}).
           </div>
         ) : null}
@@ -744,7 +849,7 @@ export function Profile() {
                   <button
                     onClick={() => unblock(b.id)}
                     className="text-sm font-medium"
-                    style={{ color: 'var(--accent)' }}
+                    style={{ color: 'var(--accent-text)' }}
                   >
                     Unblock
                   </button>
