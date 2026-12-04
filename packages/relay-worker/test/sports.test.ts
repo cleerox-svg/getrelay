@@ -220,10 +220,10 @@ describe('parseMlbLeaders', () => {
   });
 });
 
-// In the MLB offseason the 14-day schedule window is empty, which left a
-// followed MLB team with no card at all. fetchMlbPrevious now falls back
-// to the team's previousSchedule (last games of the most recent season).
-describe('fetchMlbPrevious offseason fallback', () => {
+// MLB "previous" only looks at the last 14 days. In the offseason that
+// window is empty and a followed MLB team shows nothing (product
+// decision) — there is no last-season fallback call.
+describe('fetchMlbPrevious', () => {
   const finalGame = (pk: number, date: string) => ({
     gamePk: pk,
     gameDate: `${date}T19:07:00Z`,
@@ -232,74 +232,52 @@ describe('fetchMlbPrevious offseason fallback', () => {
     status: { abstractGameState: 'Final', detailedState: 'Final' },
     teams: {
       home: {
-        team: { id: 141, name: 'Toronto Blue Jays', abbreviation: 'TOR' },
-        leagueRecord: { wins: 77, losses: 85 },
+        team: {
+          id: 141,
+          name: 'Toronto Blue Jays',
+          abbreviation: 'TOR',
+          record: { leagueRecord: { wins: 77, losses: 85 } },
+        },
         score: 5,
       },
       away: {
-        team: { id: 139, name: 'Tampa Bay Rays', abbreviation: 'TB' },
-        leagueRecord: { wins: 80, losses: 82 },
+        team: {
+          id: 139,
+          name: 'Tampa Bay Rays',
+          abbreviation: 'TB',
+          record: { leagueRecord: { wins: 80, losses: 82 } },
+        },
         score: 3,
       },
     },
     venue: { name: 'Rogers Centre' },
   });
 
-  it('uses the 14-day window when it has a final (no fallback call)', async () => {
+  it('returns the latest final in the 14-day window', async () => {
     fetchMock
       .get('https://statsapi.mlb.com')
       .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
-      .reply(200, { dates: [{ date: '2026-08-05', games: [finalGame(800001, '2026-08-05')] }] }, {
-        headers: { 'content-type': 'application/json' },
-      });
-    const g = await fetchMlbPrevious('141', '2026-08-07');
-    expect(g?.id).toBe('800001');
-  });
-
-  it('falls back to the last final of the previous season when the window is empty', async () => {
-    fetchMock
-      .get('https://statsapi.mlb.com')
-      .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
-      .reply(200, { dates: [] }, { headers: { 'content-type': 'application/json' } });
-    fetchMock
-      .get('https://statsapi.mlb.com')
-      .intercept({ path: (p) => p.startsWith('/api/v1/teams/141') && p.includes('previousSchedule') })
       .reply(
         200,
         {
-          teams: [
-            {
-              id: 141,
-              previousGameSchedule: {
-                dates: [
-                  { date: '2026-09-26', games: [finalGame(800010, '2026-09-26')] },
-                  { date: '2026-09-27', games: [finalGame(800011, '2026-09-27')] },
-                ],
-              },
-            },
+          dates: [
+            { date: '2026-08-04', games: [finalGame(800000, '2026-08-04')] },
+            { date: '2026-08-05', games: [finalGame(800001, '2026-08-05')] },
           ],
         },
         { headers: { 'content-type': 'application/json' } },
       );
-    const g = await fetchMlbPrevious('141', '2026-12-04');
-    expect(g).not.toBeNull();
-    expect(g!.id).toBe('800011');
-    expect(g!.status).toBe('final');
-    expect(g!.homeTeam.abbr).toBe('TOR');
-    expect(g!.homeTeam.score).toBe(5);
-    // Record comes from the side-level leagueRecord fallback.
-    expect(g!.homeTeam.record).toBe('77-85');
+    const g = await fetchMlbPrevious('141', '2026-08-07');
+    expect(g?.id).toBe('800001');
+    expect(g?.status).toBe('final');
+    expect(g?.homeTeam.record).toBe('77-85');
   });
 
-  it('returns null when neither source has a final', async () => {
+  it('returns null in the offseason (empty window, no fallback call)', async () => {
     fetchMock
       .get('https://statsapi.mlb.com')
       .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
       .reply(200, { dates: [] }, { headers: { 'content-type': 'application/json' } });
-    fetchMock
-      .get('https://statsapi.mlb.com')
-      .intercept({ path: (p) => p.startsWith('/api/v1/teams/141') })
-      .reply(200, { teams: [{ id: 141 }] }, { headers: { 'content-type': 'application/json' } });
     expect(await fetchMlbPrevious('141', '2026-12-04')).toBeNull();
   });
 });

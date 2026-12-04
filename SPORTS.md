@@ -44,7 +44,6 @@ data (rosters, standings) has long TTLs.
 | `/api/v1/schedule?hydrate=linescore,team(record),venue,seriesStatus,broadcasts(all)` | List card (matchup, inning/outs, records, broadcasts, postseason series) | 30s today / 5min previous |
 | `/api/v1/game/{pk}/linescore` | Live overlay (inning, outs, runs) for the list card | 10s |
 | `/api/v1.1/game/{pk}/feed/live` | Full detail page (gumbo feed — linescore, scoring plays, box) | 30s |
-| `/api/v1/teams/{id}?hydrate=previousSchedule(team,venue,seriesStatus,linescore)` | Offseason "previous" fallback: the team's last final of the most recent season, used only when the 14-day schedule window has no final | 6h |
 | `/api/v1/teams?sportId=1` | Team picker list | 24h |
 
 ## Worker endpoints
@@ -63,12 +62,14 @@ Cached responses served from `caches.default` (`/sports`, `/sports/nhl/:id`,
 short clamp, 300s otherwise): Cache API hits otherwise come back carrying the
 zone's Browser Cache TTL (`max-age=14400`).
 
-**Previous card in the MLB offseason.** The "previous" lookup scans the last
-14 days; when that is empty it falls back to the team's last final via
-`previousSchedule`, so a followed MLB team still shows its last game. The
-client labels a previous card older than 14 days "Offseason · Last game". When
-the user follows teams but no card exists, the Scores tab shows "No games today
-for your teams" instead of a blank page.
+**Previous card in the MLB offseason.** The MLB "previous" lookup scans only
+the last 14 days, so in the offseason a followed MLB team shows **nothing** on
+the Scores tab (product decision — no last-season card). When the user follows
+teams but no card exists, the Scores tab shows "No games today for your teams"
+instead of a blank page. The `/sports` per-day cache skips the `cache.put` only
+when a followed **NHL** team has neither a current nor a previous game (a failed
+upstream call — NHL in season always has a previous final); an MLB team with
+neither is the normal offseason state and is cached.
 
 The **Sports** tab has three sibling sub-pages behind a segmented control —
 **Scores** (default), **News**, **Stats** — all inside `/sports` so the bottom

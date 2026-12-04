@@ -383,12 +383,17 @@ export function sportsRoutes() {
             : 'public, max-age=300',
       },
     });
-    // Never cache a snapshot where a followed team came back with
-    // neither a game nor a previous result: in practice that's a failed
-    // upstream call (both lookups return null on error), and caching it
-    // pinned an all-empty feed for that day. Recomputing is cheap — the
-    // upstream calls are edge-cached on their own.
-    if (!hasLive && !items.some((i) => i.current === null && i.previous === null)) {
+    // Never cache a snapshot where a followed NHL team came back with
+    // neither a game nor a previous result: in season NHL always has a
+    // previous final, so that's a failed upstream call (both lookups
+    // return null on error), and caching it pinned an empty feed for
+    // that day. NHL only: an MLB team in the offseason legitimately has
+    // neither (no card by design), and must not disable caching.
+    // Recomputing is cheap — the upstream calls are edge-cached.
+    if (
+      !hasLive &&
+      !items.some((i) => i.league === 'NHL' && i.current === null && i.previous === null)
+    ) {
       c.executionCtx.waitUntil(cache.put(cacheKey, resp.clone()));
     }
     return resp;
@@ -1470,12 +1475,9 @@ async function fetchMlbLiveState(gamePk: string): Promise<LiveMlbState | null> {
 export async function fetchMlbPrevious(teamKey: string, beforeYmd: string): Promise<Game | null> {
   const teamId = Number(teamKey);
   if (!Number.isFinite(teamId)) return null;
-  const recent = await fetchMlbPreviousRecent(teamId, beforeYmd);
-  if (recent) return recent;
-  // Offseason (or the All-Star break edge): nothing final in the last
-  // 14 days, so fall back to the team's last final game, however old.
-  // The client labels a card this old "Offseason · Last game".
-  return fetchMlbPreviousSeasonFallback(teamId, beforeYmd);
+  // Offseason: nothing final in the last 14 days → null, so a followed
+  // MLB team shows no card on the Scores tab (product decision).
+  return fetchMlbPreviousRecent(teamId, beforeYmd);
 }
 
 // Pick the latest final strictly before `beforeYmd` from schedule dates.
@@ -1497,33 +1499,6 @@ function latestMlbFinal(
     }
   }
   return best;
-}
-
-// One small call: /teams/{id}?hydrate=previousSchedule returns the
-// team's last few games relative to now (~37KB, vs ~2MB for a hydrated
-// full-season schedule). Nested hydrate gives us team abbreviations,
-// venue and series status; the record comes from the side-level
-// leagueRecord (see mlbRecordLabel). Edge-cached 6h — the answer only
-// changes when a new game is played, which the 14-day path then covers.
-async function fetchMlbPreviousSeasonFallback(
-  teamId: number,
-  beforeYmd: string,
-): Promise<Game | null> {
-  try {
-    const r = await fetch(
-      `https://statsapi.mlb.com/api/v1/teams/${teamId}` +
-        '?hydrate=previousSchedule(team,venue,seriesStatus,linescore)',
-      { cf: { cacheTtl: 21600 } } as RequestInit,
-    );
-    if (!r.ok) return null;
-    const data = (await r.json()) as {
-      teams?: { previousGameSchedule?: { dates?: { date?: string; games?: MlbRawGame[] }[] } }[];
-    };
-    const g = latestMlbFinal(data.teams?.[0]?.previousGameSchedule?.dates, beforeYmd);
-    return g ? parseMlbGame(g, teamId) : null;
-  } catch {
-    return null;
-  }
 }
 
 async function fetchMlbPreviousRecent(teamId: number, beforeYmd: string): Promise<Game | null> {
@@ -1571,10 +1546,6 @@ interface MlbRawTeam {
     record?: { leagueRecord?: { wins?: number; losses?: number } };
   };
   score?: number;
-  // Always present on schedule entries (no hydrate needed): the W-L as
-  // of this game. Fallback for team.record, which the nested
-  // previousSchedule hydrate does not fill.
-  leagueRecord?: { wins?: number; losses?: number };
   // Hydrated when ?hydrate includes seriesStatus.
   seriesStatus?: MlbSeriesStatus;
 }
@@ -1633,7 +1604,7 @@ function mlbBroadcastLabel(rows: MlbRawGame['broadcasts']): string | null {
 }
 
 function mlbRecordLabel(t: MlbRawTeam): string | null {
-  const rec = t.team?.record?.leagueRecord ?? t.leagueRecord;
+  const rec = t.team?.record?.leagueRecord;
   if (!rec || typeof rec.wins !== 'number' || typeof rec.losses !== 'number') return null;
   return `${rec.wins}-${rec.losses}`;
 }
