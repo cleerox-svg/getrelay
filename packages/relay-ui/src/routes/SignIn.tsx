@@ -78,7 +78,7 @@ export function SignIn() {
       <div className="flex flex-col items-center justify-between h-full px-6 py-12 text-center">
         <div />
         <div className="flex flex-col items-center gap-2">
-          <div className="text-[56px] font-extrabold tracking-tight" style={{ color: 'var(--accent)' }}>
+          <div className="text-[56px] font-extrabold tracking-tight" style={{ color: 'var(--accent-text)' }}>
             Relay
           </div>
           <div className="text-base" style={{ color: 'var(--text-dim)' }}>
@@ -90,7 +90,7 @@ export function SignIn() {
             {busy ? 'Signing in…' : 'Continue with Google'}
           </Button>
           {error && (
-            <Block strong className="!my-0 text-sm" style={{ color: 'var(--accent)' }}>
+            <Block strong className="!my-0 text-sm" style={{ color: 'var(--accent-text)' }}>
               {error}
             </Block>
           )}

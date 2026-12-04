@@ -369,10 +369,10 @@ export function Chat() {
         : mine
           ? 'var(--accent)'
           : 'var(--bubble-them)';
-    const fg = mine && !recalled && !isPing && !isSticker ? '#FFFFFF' : 'var(--text)';
+    const fg = mine && !recalled && !isPing && !isSticker ? 'var(--accent-ink)' : 'var(--text)';
     const metaColor =
       mine && !recalled && !isPing && !isSticker
-        ? 'rgba(255,255,255,0.85)'
+        ? 'color-mix(in srgb, var(--accent-ink) 85%, transparent)'
         : 'var(--text-dim)';
 
     stacked.push(
@@ -428,7 +428,7 @@ export function Chat() {
           {isGroup && !mine && !recalled ? (
             <div
               className="text-[12px] font-semibold mb-1 px-2 pt-1"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               {senderName}
             </div>
@@ -439,7 +439,7 @@ export function Chat() {
               style={{
                 marginBottom: 6,
                 paddingLeft: 8,
-                borderLeft: `3px solid ${mine ? 'rgba(255,255,255,0.6)' : 'var(--accent)'}`,
+                borderLeft: `3px solid ${mine ? 'color-mix(in srgb, var(--accent-ink) 60%, transparent)' : 'var(--accent)'}`,
                 opacity: 0.85,
               }}
             >
@@ -447,7 +447,7 @@ export function Chat() {
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: mine ? 'rgba(255,255,255,0.9)' : 'var(--accent)',
+                  color: mine ? 'color-mix(in srgb, var(--accent-ink) 90%, transparent)' : 'var(--accent-text)',
                 }}
               >
                 {m.replyTo.from === me?.id ? 'You' : m.replyTo.fromName}
@@ -458,7 +458,7 @@ export function Chat() {
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  color: mine ? 'rgba(255,255,255,0.85)' : 'var(--text-dim)',
+                  color: mine ? 'color-mix(in srgb, var(--accent-ink) 85%, transparent)' : 'var(--text-dim)',
                 }}
               >
                 {m.replyTo.preview}
@@ -632,7 +632,7 @@ export function Chat() {
                   background: r.mine
                     ? 'var(--accent)'
                     : 'var(--bubble-them, #E5E5EA)',
-                  color: r.mine ? '#FFFFFF' : 'var(--text)',
+                  color: r.mine ? 'var(--accent-ink)' : 'var(--text)',
                   borderRadius: 999,
                   padding: '2px 8px',
                   fontSize: 12,
@@ -726,7 +726,7 @@ export function Chat() {
         {stacked}
         {typingNames.length > 0 ? <TypingDots name={typingNames[0]} /> : null}
         {uploadError ? (
-          <div className="text-xs text-center" style={{ color: 'var(--ping)' }}>
+          <div className="text-xs text-center" style={{ color: 'var(--danger)' }}>
             {uploadError}
           </div>
         ) : null}
@@ -785,7 +785,7 @@ export function Chat() {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
               }}
             >
               Replying to{' '}
@@ -962,7 +962,7 @@ export function Chat() {
               setEditing(null);
               setInput('');
             }}
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             cancel
           </button>

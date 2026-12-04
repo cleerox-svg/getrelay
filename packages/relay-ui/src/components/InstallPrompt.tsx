@@ -142,7 +142,7 @@ export function InstallPrompt() {
               color: 'var(--text, #000)',
             }}
           >
-            <span style={{ color: 'var(--accent)' }}>
+            <span style={{ color: 'var(--accent-text)' }}>
               <ShareGlyph />
             </span>
             <span>1. Tap the Share button at the bottom of Safari.</span>
@@ -157,7 +157,7 @@ export function InstallPrompt() {
               color: 'var(--text, #000)',
             }}
           >
-            <span style={{ color: 'var(--accent)' }}>
+            <span style={{ color: 'var(--accent-text)' }}>
               <PlusInSquare />
             </span>
             <span>2. Scroll down and tap "Add to Home Screen".</span>

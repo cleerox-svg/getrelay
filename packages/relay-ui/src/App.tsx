@@ -42,8 +42,14 @@ function useIsDark(): boolean {
     const onMq = () => setDark(resolveDark());
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', onMq);
+    // A named palette (lib/theme.ts) writes data-theme alongside
+    // data-palette, so watching both keeps Konsta's `dark` in step when
+    // the colour theme changes.
     const obs = new MutationObserver(() => setDark(resolveDark()));
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-palette'],
+    });
     return () => {
       mq.removeEventListener('change', onMq);
       obs.disconnect();

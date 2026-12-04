@@ -34,16 +34,36 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap"
     />
     <script>
       // Apply persisted theme override before paint so we don't flash the
       // OS-default colors. Mirrors src/lib/theme.ts.
+      // Also applies the colour palette (relay.palette): a named palette
+      // forces its own mode and tints the status bar with its page bg.
       (function () {
         try {
+          var h = document.documentElement;
           var t = localStorage.getItem('relay.theme');
-          if (t === 'light' || t === 'dark')
-            document.documentElement.setAttribute('data-theme', t);
+          var p = localStorage.getItem('relay.palette');
+          var bg = {
+            graphite: '#0a0b0e',
+            navy: '#040915',
+            violet: '#0b0b0e',
+            lime: '#0b0b09',
+            daylight: '#f0f2f8'
+          };
+          if (p && Object.prototype.hasOwnProperty.call(bg, p)) {
+            h.setAttribute('data-palette', p);
+            t = p === 'daylight' ? 'light' : 'dark';
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < metas.length; i++) metas[i].parentNode.removeChild(metas[i]);
+            var m = document.createElement('meta');
+            m.name = 'theme-color';
+            m.content = bg[p];
+            document.head.appendChild(m);
+          }
+          if (t === 'light' || t === 'dark') h.setAttribute('data-theme', t);
         } catch (e) {}
       })();
     </script>

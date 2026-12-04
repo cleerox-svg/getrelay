@@ -43,7 +43,7 @@ export function Onboarding() {
   return (
     <Page>
       <Block className="text-center mt-6">
-        <div className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--accent)' }}>
+        <div className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--accent-text)' }}>
           Welcome to Relay
         </div>
         <div className="mt-2" style={{ color: 'var(--text-dim)' }}>

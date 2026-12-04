@@ -91,6 +91,324 @@ html[data-theme="dark"] body {
   }
 }
 
+/* ============================================================
+   Colour palettes (lib/theme.ts → <html data-palette="…">).
+   Five Averrow-design-system themes alongside the default iOS look
+   ("classic" — no data-palette attribute, unchanged). A named palette
+   also sets data-theme to its own mode, so every [data-theme="dark"]
+   rule above and Konsta's dark variants follow automatically.
+   Selectors are `html:root[data-palette=…]` (0,2,1) so they beat the
+   `:root[data-theme="dark"]` and prefers-color-scheme blocks (0,2,0)
+   regardless of order. --red (Averrow brand red) is never touched.
+   Game hubs (golf / baseball / fog / tune) keep their own tokens.
+   ============================================================ */
+
+/* Tokens shared by every theme, defined for classic too, so call sites
+   can use them unconditionally. --accent-text = accent-coloured text
+   and links; --accent-ink = text sitting ON an accent fill. */
+:root {
+  --accent-text: var(--accent);
+  --accent-ink: #FFFFFF;
+  /* Text on a --ping fill, and the error / destructive colour. In
+     classic these equal the old behaviour (white, and --ping itself);
+     palettes split them because their live colour can be light (cyan,
+     orange, lime) and must not read as "error". */
+  --ping-ink: #FFFFFF;
+  --danger: var(--ping);
+  --danger-ink: #FFFFFF;
+}
+
+/* Graphite Indigo (dark) */
+html:root[data-palette="graphite"] {
+  color-scheme: dark;
+  --accent: #4c5cf8;
+  --accent-text: #96acff;
+  --accent-ink: #fbfcff;
+  --receipt-r: #96acff;
+  --receipt-d: #a1a1a3;
+  --ping: #f87171;
+  --ping-ink: #0a0b0e;
+  --danger: #f87171;
+  --danger-ink: #0a0b0e;
+  --online: #3CB878;
+  --text: #f6f7f7;
+  --text-dim: #a1a1a3;
+  --bubble-them: #1e1f23;
+  --raised: #1e1f23;
+  --page-bg: #0a0b0e;
+  --card-bg: #151619;
+  --bar-bg: #0e0f12;
+  --separator: rgba(245,245,246,0.11);
+  --k-hairline-color: rgba(245,245,246,0.11);
+  --pal-page-rgb: 10 11 14;
+  --pal-card-rgb: 21 22 25;
+  --pal-raised-rgb: 30 31 35;
+  --pal-bar-rgb: 14 15 18;
+  --pal-text-rgb: 246 247 247;
+  --pal-dim-rgb: 161 161 163;
+  --pal-accent-rgb: 76 92 248;
+  --pal-accent-text-rgb: 150 172 255;
+  --pal-accent-ink-rgb: 251 252 255;
+  --pal-accent-tint-rgb: 115 128 250;
+  --pal-accent-shade-rgb: 37 56 246;
+}
+
+/* Navy Ops (dark) */
+html:root[data-palette="navy"] {
+  color-scheme: dark;
+  --accent: #4c5cf8;
+  --accent-text: #96acff;
+  --accent-ink: #fbfcff;
+  --receipt-r: #96acff;
+  --receipt-d: #9ea3ab;
+  --ping: #7aeaff;
+  --ping-ink: #040915;
+  --danger: #f87171;
+  --danger-ink: #040915;
+  --online: #3CB878;
+  --text: #f1f3f7;
+  --text-dim: #9ea3ab;
+  --bubble-them: #142036;
+  --raised: #142036;
+  --page-bg: #040915;
+  --card-bg: #0c1423;
+  --bar-bg: #060d1a;
+  --separator: rgba(243,245,248,0.09);
+  --k-hairline-color: rgba(243,245,248,0.09);
+  --pal-page-rgb: 4 9 21;
+  --pal-card-rgb: 12 20 35;
+  --pal-raised-rgb: 20 32 54;
+  --pal-bar-rgb: 6 13 26;
+  --pal-text-rgb: 241 243 247;
+  --pal-dim-rgb: 158 163 171;
+  --pal-accent-rgb: 76 92 248;
+  --pal-accent-text-rgb: 150 172 255;
+  --pal-accent-ink-rgb: 251 252 255;
+  --pal-accent-tint-rgb: 115 128 250;
+  --pal-accent-shade-rgb: 37 56 246;
+}
+
+/* Violet Signal (dark) */
+html:root[data-palette="violet"] {
+  color-scheme: dark;
+  --accent: #8f43f8;
+  --accent-text: #bda1ff;
+  --accent-ink: #ffffff;
+  --receipt-r: #bda1ff;
+  --receipt-d: #a3a3a6;
+  --ping: #fdba74;
+  --ping-ink: #0b0b0e;
+  --danger: #f87171;
+  --danger-ink: #0b0b0e;
+  --online: #3CB878;
+  --text: #f7f7f7;
+  --text-dim: #a3a3a6;
+  --bubble-them: #1f1e24;
+  --raised: #1f1e24;
+  --page-bg: #0b0b0e;
+  --card-bg: #161619;
+  --bar-bg: #0f0f11;
+  --separator: rgba(245,245,246,0.11);
+  --k-hairline-color: rgba(245,245,246,0.11);
+  --pal-page-rgb: 11 11 14;
+  --pal-card-rgb: 22 22 25;
+  --pal-raised-rgb: 31 30 36;
+  --pal-bar-rgb: 15 15 17;
+  --pal-text-rgb: 247 247 247;
+  --pal-dim-rgb: 163 163 166;
+  --pal-accent-rgb: 143 67 248;
+  --pal-accent-text-rgb: 189 161 255;
+  --pal-accent-ink-rgb: 255 255 255;
+  --pal-accent-tint-rgb: 166 106 249;
+  --pal-accent-shade-rgb: 120 28 247;
+}
+
+/* Mono Lime (dark) */
+html:root[data-palette="lime"] {
+  color-scheme: dark;
+  /* Accent is green, so the "read" tick on a sent bubble uses ink. */
+  --receipt-read-on-accent: #0b1503;
+  --accent: #a0f814;
+  --accent-text: #a0f814;
+  --accent-ink: #0b1503;
+  --receipt-r: #a0f814;
+  --receipt-d: #a3a39b;
+  --ping: #a0f814;
+  --ping-ink: #0b0b09;
+  --danger: #f87171;
+  --danger-ink: #0b0b09;
+  --online: #a0f814;
+  --text: #f5f5f0;
+  --text-dim: #a3a39b;
+  --bubble-them: #1f1f1b;
+  --raised: #1f1f1b;
+  --page-bg: #0b0b09;
+  --card-bg: #161613;
+  --bar-bg: #10100d;
+  --separator: rgba(245,245,240,0.11);
+  --k-hairline-color: rgba(245,245,240,0.11);
+  --pal-page-rgb: 11 11 9;
+  --pal-card-rgb: 22 22 19;
+  --pal-raised-rgb: 31 31 27;
+  --pal-bar-rgb: 16 16 13;
+  --pal-text-rgb: 245 245 240;
+  --pal-dim-rgb: 163 163 155;
+  --pal-accent-rgb: 160 248 20;
+  --pal-accent-text-rgb: 160 248 20;
+  --pal-accent-ink-rgb: 11 21 3;
+  --pal-accent-tint-rgb: 176 249 60;
+  --pal-accent-shade-rgb: 138 221 7;
+}
+
+/* Daylight (light) */
+html:root[data-palette="daylight"] {
+  color-scheme: light;
+  --accent: #3250f0;
+  --accent-text: #2a44d3;
+  --accent-ink: #ffffff;
+  --receipt-r: #2a44d3;
+  --receipt-d: #585b61;
+  --ping: #b42318;
+  --ping-ink: #ffffff;
+  --danger: #b42318;
+  --danger-ink: #ffffff;
+  --online: #1a7f45;
+  --text: #0f1216;
+  --text-dim: #585b61;
+  --bubble-them: #e6e9f1;
+  --raised: #e6e9f1;
+  --page-bg: #f0f2f8;
+  --card-bg: #ffffff;
+  --bar-bg: #ffffff;
+  --separator: rgba(18,22,29,0.14);
+  --k-hairline-color: rgba(18,22,29,0.14);
+  --pal-page-rgb: 240 242 248;
+  --pal-card-rgb: 255 255 255;
+  --pal-raised-rgb: 230 233 241;
+  --pal-bar-rgb: 255 255 255;
+  --pal-text-rgb: 15 18 22;
+  --pal-dim-rgb: 88 91 97;
+  --pal-accent-rgb: 50 80 240;
+  --pal-accent-text-rgb: 42 68 211;
+  --pal-accent-ink-rgb: 255 255 255;
+  --pal-accent-tint-rgb: 88 112 243;
+  --pal-accent-shade-rgb: 17 51 232;
+}
+
+
+/* Konsta chrome. Konsta's primary + Material colours are rgb-triplet
+   CSS variables, so remapping them recolours buttons, toggles, active
+   tab, links, segmented borders, etc. Its iOS surface colours are
+   hard-coded hex utilities, overridden class-by-class below. */
+html:root[data-palette]:not([data-palette="classic"]) {
+  --k-color-primary: var(--pal-accent-rgb);
+  --k-color-ios-primary: var(--pal-accent-rgb);
+  --k-color-ios-primary-tint: var(--pal-accent-tint-rgb);
+  --k-color-ios-primary-shade: var(--pal-accent-shade-rgb);
+  --k-color-md-light-primary: var(--pal-accent-rgb);
+  --k-color-md-dark-primary: var(--pal-accent-rgb);
+  --k-color-md-light-on-primary: var(--pal-accent-ink-rgb);
+  --k-color-md-dark-on-primary: var(--pal-accent-ink-rgb);
+  --k-color-md-light-primary-container: var(--pal-raised-rgb);
+  --k-color-md-dark-primary-container: var(--pal-raised-rgb);
+  --k-color-md-light-on-primary-container: var(--pal-text-rgb);
+  --k-color-md-dark-on-primary-container: var(--pal-text-rgb);
+  --k-color-md-light-secondary: var(--pal-dim-rgb);
+  --k-color-md-dark-secondary: var(--pal-dim-rgb);
+  --k-color-md-light-on-secondary: var(--pal-page-rgb);
+  --k-color-md-dark-on-secondary: var(--pal-page-rgb);
+  --k-color-md-light-secondary-container: var(--pal-raised-rgb);
+  --k-color-md-dark-secondary-container: var(--pal-raised-rgb);
+  --k-color-md-light-on-secondary-container: var(--pal-accent-text-rgb);
+  --k-color-md-dark-on-secondary-container: var(--pal-accent-text-rgb);
+  --k-color-md-light-surface: var(--pal-page-rgb);
+  --k-color-md-dark-surface: var(--pal-page-rgb);
+  --k-color-md-light-surface-1: var(--pal-card-rgb);
+  --k-color-md-dark-surface-1: var(--pal-card-rgb);
+  --k-color-md-light-surface-2: var(--pal-bar-rgb);
+  --k-color-md-dark-surface-2: var(--pal-bar-rgb);
+  --k-color-md-light-surface-3: var(--pal-card-rgb);
+  --k-color-md-dark-surface-3: var(--pal-card-rgb);
+  --k-color-md-light-surface-4: var(--pal-raised-rgb);
+  --k-color-md-dark-surface-4: var(--pal-raised-rgb);
+  --k-color-md-light-surface-5: var(--pal-raised-rgb);
+  --k-color-md-dark-surface-5: var(--pal-raised-rgb);
+  --k-color-md-light-surface-variant: var(--pal-raised-rgb);
+  --k-color-md-dark-surface-variant: var(--pal-raised-rgb);
+  --k-color-md-light-on-surface: var(--pal-text-rgb);
+  --k-color-md-dark-on-surface: var(--pal-text-rgb);
+  --k-color-md-light-on-surface-variant: var(--pal-dim-rgb);
+  --k-color-md-dark-on-surface-variant: var(--pal-dim-rgb);
+  --k-color-md-light-outline: var(--pal-dim-rgb);
+  --k-color-md-dark-outline: var(--pal-dim-rgb);
+  --k-color-md-light-outline-variant: var(--pal-raised-rgb);
+  --k-color-md-dark-outline-variant: var(--pal-raised-rgb);
+  /* Averrow typeface. Games re-pin their own mono below. */
+  --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html[data-palette]:not([data-palette="classic"]),
+html[data-palette]:not([data-palette="classic"]) body {
+  color: var(--text);
+  background: var(--page-bg);
+}
+
+html[data-palette]:not([data-palette="classic"]),
+html[data-palette]:not([data-palette="classic"]) .k-ios,
+html[data-palette]:not([data-palette="classic"]) .k-material {
+  font-family: Geist, system-ui, sans-serif;
+}
+html[data-palette]:not([data-palette="classic"]) .golf-hub,
+html[data-palette]:not([data-palette="classic"]) .bb-score,
+html[data-palette]:not([data-palette="classic"]) .bb-stat {
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* iOS surfaces: page / list+card / navbar+tabbar / group title. The
+   `var(--tw-bg-opacity)` keeps Konsta's translucent navbar blur working. */
+html[data-palette]:not([data-palette="classic"]) .bg-ios-light-surface,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-ios-dark-surface {
+  background-color: rgb(var(--pal-page-rgb) / var(--tw-bg-opacity, 1));
+}
+html[data-palette]:not([data-palette="classic"]) .bg-ios-light-surface-1,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-ios-dark-surface-1,
+html[data-palette]:not([data-palette="classic"]) .bg-ios-light-surface-3,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-ios-dark-surface-3,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-neutral-800 {
+  background-color: rgb(var(--pal-card-rgb) / var(--tw-bg-opacity, 1));
+}
+html[data-palette]:not([data-palette="classic"]) .bg-ios-light-surface-2,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-ios-dark-surface-2 {
+  background-color: rgb(var(--pal-bar-rgb) / var(--tw-bg-opacity, 1));
+}
+html[data-palette]:not([data-palette="classic"]) .bg-ios-light-surface-variant,
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-ios-dark-surface-variant,
+html[data-palette]:not([data-palette="classic"]) .bg-\[\#e5e5ea\],
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-\[\#252525\] {
+  background-color: rgb(var(--pal-raised-rgb) / var(--tw-bg-opacity, 1));
+}
+/* Sheets / popups / Konsta messagebar paint `dark:bg-black`. */
+html[data-palette]:not([data-palette="classic"]) .dark\:bg-black {
+  background-color: rgb(var(--pal-page-rgb) / var(--tw-bg-opacity, 1));
+}
+
+/* Text: Konsta's plain black/white body text → the palette's text;
+   primary-coloured text (links, active tab, list buttons) → the
+   readable accent-text; text on a primary fill → accent-ink. */
+html[data-palette]:not([data-palette="classic"]) .text-black,
+html[data-palette]:not([data-palette="classic"]) .dark\:text-white {
+  color: rgb(var(--pal-text-rgb) / var(--tw-text-opacity, 1));
+}
+html[data-palette]:not([data-palette="classic"]) .text-primary,
+html[data-palette]:not([data-palette="classic"]) .text-md-light-primary,
+html[data-palette]:not([data-palette="classic"]) .dark\:text-md-dark-primary {
+  color: rgb(var(--pal-accent-text-rgb) / var(--tw-text-opacity, 1));
+}
+html[data-palette]:not([data-palette="classic"]) .bg-primary.text-white,
+html[data-palette]:not([data-palette="classic"]) .bg-primary .text-white {
+  color: rgb(var(--pal-accent-ink-rgb) / var(--tw-text-opacity, 1));
+}
+
 body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -137,11 +455,14 @@ input {
     box-shadow 180ms ease-out;
 }
 .pill-toggle[data-destructive="true"] {
-  border-color: var(--ping);
-  color: var(--ping);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.pill-toggle[data-destructive="true"][data-on="true"] {
+  color: var(--danger-ink);
 }
 .pill-toggle[data-on="true"] {
-  color: #ffffff;
+  color: var(--accent-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .pill-toggle:disabled {
@@ -175,8 +496,8 @@ input {
 .pill-toggle[data-destructive="true"] .pill-toggle-fill {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--ping) 88%, white) 0%,
-    var(--ping) 100%
+    color-mix(in srgb, var(--danger) 88%, white) 0%,
+    var(--danger) 100%
   );
 }
 .pill-toggle[data-on="true"] .pill-toggle-fill {
@@ -646,11 +967,12 @@ html.beta .composer-capsule {
   justify-content: center;
   border: 0;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 .composer-send-ping {
   background: var(--ping);
+  color: var(--ping-ink);
 }
 .composer-send:active {
   transform: scale(0.94);

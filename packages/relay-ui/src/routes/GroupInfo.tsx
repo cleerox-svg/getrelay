@@ -123,7 +123,7 @@ export function GroupInfo() {
         {error ? (
           <ListItem
             title={
-              <span style={{ color: 'var(--ping)' }}>
+              <span style={{ color: 'var(--danger)' }}>
                 Couldn't load members.
               </span>
             }
@@ -165,7 +165,7 @@ export function GroupInfo() {
         <Button
           large
           colors={{ activeBgIos: 'bg-red-500' }}
-          style={{ background: 'var(--ping)', color: '#FFFFFF' }}
+          style={{ background: 'var(--danger)', color: 'var(--danger-ink)' }}
           onClick={() => setLeaveOpen(true)}
         >
           Leave group

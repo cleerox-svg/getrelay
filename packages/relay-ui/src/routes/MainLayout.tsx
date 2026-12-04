@@ -102,7 +102,7 @@ export function MainLayout() {
                   {t.to === '/chats' && unread > 0 ? (
                     <span
                       className="absolute -top-1 -right-2 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold text-white"
-                      style={{ background: 'var(--ping)' }}
+                      style={{ background: 'var(--ping)', color: 'var(--ping-ink)' }}
                     >
                       {unread > 99 ? '99+' : unread}
                     </span>

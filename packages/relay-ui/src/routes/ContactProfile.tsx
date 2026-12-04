@@ -150,7 +150,7 @@ export function ContactProfile() {
             <button
               onClick={() => navigator.clipboard.writeText(contact.pin).catch(() => undefined)}
               className="text-sm font-medium"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               Copy
             </button>
@@ -176,7 +176,7 @@ export function ContactProfile() {
         />
         <ListItem
           link
-          title={<span style={{ color: 'var(--ping, #FF3B30)' }}>Block</span>}
+          title={<span style={{ color: 'var(--danger)' }}>Block</span>}
           onClick={busy ? undefined : block}
         />
       </List>

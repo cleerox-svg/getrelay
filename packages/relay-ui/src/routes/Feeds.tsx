@@ -61,7 +61,7 @@ export function Feeds() {
 
       <Block className="text-sm !mt-3 !mb-2" style={{ color: 'var(--text-dim)' }}>
         Statuses and game highlights from your contacts. Set your own status from{' '}
-        <Link to="/profile" style={{ color: 'var(--accent)' }}>
+        <Link to="/profile" style={{ color: 'var(--accent-text)' }}>
           Profile
         </Link>
         .
@@ -72,7 +72,7 @@ export function Feeds() {
           <div className="text-base mb-2">Nothing here yet</div>
           <div className="text-sm">
             Set a status in Profile, play a game in{' '}
-            <Link to="/games" style={{ color: 'var(--accent)' }}>
+            <Link to="/games" style={{ color: 'var(--accent-text)' }}>
               Games
             </Link>
             , or add contacts to see theirs here.
@@ -91,7 +91,7 @@ export function Feeds() {
           Only standout activity shows up here — a first game, a personal best, a
           low round, a challenge result, or a new record. You can stop sharing
           yours from{' '}
-          <Link to="/profile" style={{ color: 'var(--accent)' }}>
+          <Link to="/profile" style={{ color: 'var(--accent-text)' }}>
             Profile
           </Link>
           .

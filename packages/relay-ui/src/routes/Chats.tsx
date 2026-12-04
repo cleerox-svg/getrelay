@@ -127,7 +127,7 @@ export function Chats() {
                   <Link to="/new-group" className="inline-block">
                     <span
                       className="inline-block px-4 py-2 rounded-full font-semibold"
-                      style={{ background: 'var(--accent)', color: '#FFFFFF' }}
+                      style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                     >
                       New group
                     </span>
@@ -202,6 +202,7 @@ export function Chats() {
                           className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-bold text-white"
                           style={{
                             background: c.muted ? 'var(--text-dim)' : 'var(--accent)',
+                            color: c.muted ? '#FFFFFF' : 'var(--accent-ink)',
                           }}
                         >
                           {c.unreadCount > 99 ? '99+' : c.unreadCount}
@@ -276,7 +277,10 @@ export function Chats() {
                     {c.unreadCount > 0 ? (
                       <span
                         className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-bold text-white"
-                        style={{ background: c.muted ? 'var(--text-dim)' : 'var(--accent)' }}
+                        style={{
+                          background: c.muted ? 'var(--text-dim)' : 'var(--accent)',
+                          color: c.muted ? '#FFFFFF' : 'var(--accent-ink)',
+                        }}
                       >
                         {c.unreadCount > 99 ? '99+' : c.unreadCount}
                       </span>

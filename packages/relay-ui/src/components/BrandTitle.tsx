@@ -9,7 +9,7 @@ export function BrandTitle() {
           <span className="text-[15px] font-semibold leading-none">Relay</span>
           <span
             className="text-[9px] font-bold tracking-wider px-1.5 py-[1px] rounded-sm"
-            style={{ background: 'var(--accent)', color: '#FFFFFF', letterSpacing: 1 }}
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', letterSpacing: 1 }}
           >
             BETA
           </span>
