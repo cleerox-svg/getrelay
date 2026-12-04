@@ -78,7 +78,7 @@ export function NewGroup() {
             onClick={submit}
             disabled={!canCreate}
             className="px-3 font-semibold disabled:opacity-40"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             {busy ? '…' : 'Create'}
           </button>

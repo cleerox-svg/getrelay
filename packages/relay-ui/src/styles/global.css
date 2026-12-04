@@ -439,7 +439,7 @@ input {
   border: 1.5px solid var(--accent);
   border-radius: 999px;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.1px;
@@ -533,7 +533,7 @@ input {
   padding: 0 4px;
   background: transparent;
   border: 0;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 15px;
   font-weight: 500;
   line-height: 1;
@@ -893,7 +893,7 @@ html.beta .bubble-them {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .composer-btn:disabled {
   opacity: 0.5;
@@ -2323,7 +2323,7 @@ html.beta .composer-capsule {
 }
 .challenge-picker-error {
   font-size: 12.5px;
-  color: var(--ping, #ff3b30);
+  color: var(--danger, #ff3b30);
   padding-bottom: 8px;
 }
 .challenge-picker-empty {
@@ -2519,7 +2519,7 @@ html.beta .composer-capsule {
   font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .games-eyebrow::before {
   content: '◆';

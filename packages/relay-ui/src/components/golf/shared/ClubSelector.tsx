@@ -84,7 +84,7 @@ export function ClubSelector(props: StripProps | CycleProps) {
           ? {
               border: '1px solid var(--accent)',
               background: 'var(--accent)',
-              color: '#FFFFFF',
+              color: 'var(--accent-ink)',
               boxShadow: FROST_SHADOW,
               borderRadius: FROST_RADIUS_PILL,
             }

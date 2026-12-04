@@ -139,7 +139,7 @@ export function GifPicker({ open, onClose, onPick }: Props) {
             style={{
               fontSize: 14,
               fontWeight: 600,
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               padding: '6px 8px',
               background: 'transparent',
               border: 0,

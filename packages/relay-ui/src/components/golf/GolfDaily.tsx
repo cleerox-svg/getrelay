@@ -231,7 +231,7 @@ export function GolfDaily({ onPlay, pendingResult, onResultConsumed }: Props) {
           </div>
         ) : null}
         {submitState === 'error' && current ? (
-          <div className="px-4 pb-2 text-[13px]" style={{ color: 'var(--ping)' }}>
+          <div className="px-4 pb-2 text-[13px]" style={{ color: 'var(--danger)' }}>
             Couldn’t submit.
             <RetryButton
               className="ml-2"

@@ -127,7 +127,7 @@ export function FogScreen({ onExitToHub }: { onExitToHub: () => void }) {
           <button
             type="button"
             className="text-sm font-semibold"
-            style={{ color: 'var(--accent)', background: 'transparent', border: 0, padding: 0 }}
+            style={{ color: 'var(--accent-text)', background: 'transparent', border: 0, padding: 0 }}
             onClick={() => {
               setScreen('menu');
               consumeHistoryEntry('free');
@@ -157,7 +157,7 @@ export function FogScreen({ onExitToHub }: { onExitToHub: () => void }) {
           <div className="text-sm" style={{ color: 'var(--text-dim)' }}>
             Best streak x{result.bestStreak}
             {serverBest != null ? (
-              <span className="ml-2 font-semibold" style={{ color: 'var(--accent)' }}>
+              <span className="ml-2 font-semibold" style={{ color: 'var(--accent-text)' }}>
                 Best: {serverBest.toLocaleString()}
               </span>
             ) : null}
@@ -190,7 +190,7 @@ export function FogScreen({ onExitToHub }: { onExitToHub: () => void }) {
           <button
             type="button"
             className="flex-1 rounded-xl py-3 text-[15px] font-bold"
-            style={{ background: 'var(--accent)', color: '#FFFFFF', border: 0 }}
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 }}
             onClick={play}
           >
             Play again
@@ -223,7 +223,7 @@ export function FogScreen({ onExitToHub }: { onExitToHub: () => void }) {
       <button
         type="button"
         className="self-start text-sm font-semibold"
-        style={{ color: 'var(--accent)', background: 'transparent', border: 0, padding: 0 }}
+        style={{ color: 'var(--accent-text)', background: 'transparent', border: 0, padding: 0 }}
         onClick={onExitToHub}
       >
         ‹ Games
@@ -258,7 +258,7 @@ export function FogScreen({ onExitToHub }: { onExitToHub: () => void }) {
       <button
         type="button"
         className="rounded-2xl py-4 text-[17px] font-bold"
-        style={{ background: 'var(--accent)', color: '#FFFFFF', border: 0 }}
+        style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 0 }}
         onClick={play}
       >
         Play

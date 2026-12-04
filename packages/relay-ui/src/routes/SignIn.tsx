@@ -90,7 +90,7 @@ export function SignIn() {
             {busy ? 'Signing in…' : 'Continue with Google'}
           </Button>
           {error && (
-            <Block strong className="!my-0 text-sm" style={{ color: 'var(--accent-text)' }}>
+            <Block strong className="!my-0 text-sm" style={{ color: 'var(--danger)' }}>
               {error}
             </Block>
           )}

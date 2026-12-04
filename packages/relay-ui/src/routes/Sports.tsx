@@ -342,7 +342,7 @@ function ScoresTab({
           <div className="text-base mb-2">No teams followed yet</div>
           <div className="text-sm">
             Pick teams in{' '}
-            <Link to="/settings/sports" style={{ color: 'var(--accent)' }}>
+            <Link to="/settings/sports" style={{ color: 'var(--accent-text)' }}>
               Profile → Sports
             </Link>{' '}
             to see scores here.
@@ -364,7 +364,7 @@ function ScoresTab({
           <div className="text-base mb-2">No games today for your teams</div>
           <div className="text-sm">
             Pick another day above, or manage teams in{' '}
-            <Link to="/settings/sports" style={{ color: 'var(--accent)' }}>
+            <Link to="/settings/sports" style={{ color: 'var(--accent-text)' }}>
               Profile → Sports
             </Link>
             .

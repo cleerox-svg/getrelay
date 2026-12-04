@@ -683,8 +683,8 @@ export function Profile() {
         ) : (
           <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
             {palette === 'daylight'
-              ? 'Daylight is a light theme. Pick Classic to follow your device.'
-              : 'This theme is always dark. Pick Classic to follow your device.'}
+              ? 'Daylight is a light theme. Pick Default to follow your device.'
+              : 'This theme is always dark. Pick Default to follow your device.'}
           </div>
         )}
         <div
