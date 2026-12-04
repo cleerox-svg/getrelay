@@ -114,6 +114,26 @@ function sortItems(subs: SportsSub[]): CardItem[] {
   return items;
 }
 
+// A "previous" MLB result older than this is an offseason card rather
+// than yesterday's game, so it gets its own label. MLB only: the worker's
+// MLB lookup is 14 days unless it falls back to last season, while NHL
+// searches the whole season (an Olympic break is not an offseason).
+const OFFSEASON_GAP_MS = 14 * 24 * 60 * 60 * 1000;
+
+function previousLabel(item: CardItem, selectedDate: string): string {
+  if (item.hasCurrent) return 'Last game';
+  const [y, m, d] = selectedDate.split('-').map(Number);
+  const dayStart = y && m && d ? Date.UTC(y, m - 1, d) : Date.now();
+  if (
+    item.game.league === 'MLB' &&
+    item.game.startTime > 0 &&
+    dayStart - item.game.startTime > OFFSEASON_GAP_MS
+  ) {
+    return 'Offseason · Last game';
+  }
+  return 'No game today · Last result';
+}
+
 // Shift a YYYY-MM-DD by N days in UTC. Day arithmetic is calendar-
 // based, not wall-clock, so it doesn't drift across DST.
 function shiftYmd(ymd: string, days: number): string {
@@ -327,13 +347,7 @@ function ScoresTab({
               key={`${item.game.league}-${item.teamKey}-${item.isPrevious ? 'prev' : 'curr'}-${item.game.id || item.game.startTime}`}
               game={item.game}
               teamKey={item.teamKey}
-              label={
-                item.isPrevious
-                  ? item.hasCurrent
-                    ? 'Last game'
-                    : 'No game today · Last result'
-                  : undefined
-              }
+              label={item.isPrevious ? previousLabel(item, selectedDate) : undefined}
             />
           ))}
         </div>
@@ -355,7 +369,25 @@ function ScoresTab({
         <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
           <div className="text-sm">No games for your teams on this day.</div>
         </Block>
-      ) : null}
+      ) : selectedDate === today && loaded ? (
+        // The user follows teams but none has a game today or a recent
+        // result to show (e.g. an upstream hiccup, or a brand-new team
+        // with no finals yet). Never render a blank page here.
+        <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
+          <div className="text-base mb-2">No games today for your teams</div>
+          <div className="text-sm">
+            Pick another day above, or manage teams in{' '}
+            <Link to="/settings/sports" style={{ color: 'var(--accent)' }}>
+              Profile → Sports
+            </Link>
+            .
+          </div>
+        </Block>
+      ) : (
+        <Block className="text-center !mt-8" style={{ color: 'var(--text-dim)' }}>
+          <div className="text-sm">Loading…</div>
+        </Block>
+      )}
     </>
   );
 }

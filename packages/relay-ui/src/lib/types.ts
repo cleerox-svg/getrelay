@@ -271,6 +271,9 @@ export interface SportsLeaderList {
 export interface SportsStatsResponse {
   standings: SportsStandingGroup[];
   leaders: SportsLeaderList[];
+  // Season each league's section covers. MLB reads the previous year in
+  // the offseason. Optional: older workers don't send it.
+  seasons?: { MLB?: number };
 }
 
 export interface SportsTeamLists {

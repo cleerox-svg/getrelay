@@ -44,6 +44,7 @@ data (rosters, standings) has long TTLs.
 | `/api/v1/schedule?hydrate=linescore,team(record),venue,seriesStatus,broadcasts(all)` | List card (matchup, inning/outs, records, broadcasts, postseason series) | 30s today / 5min previous |
 | `/api/v1/game/{pk}/linescore` | Live overlay (inning, outs, runs) for the list card | 10s |
 | `/api/v1.1/game/{pk}/feed/live` | Full detail page (gumbo feed — linescore, scoring plays, box) | 30s |
+| `/api/v1/teams/{id}?hydrate=previousSchedule(team,venue,seriesStatus,linescore)` | Offseason "previous" fallback: the team's last final of the most recent season, used only when the 14-day schedule window has no final | 6h |
 | `/api/v1/teams?sportId=1` | Team picker list | 24h |
 
 ## Worker endpoints
@@ -55,7 +56,19 @@ data (rosters, standings) has long TTLs.
 | `GET /sports/nhl/:id?abbr=XXX` | `SportsGameDetail`. Bypasses our cache on live games. |
 | `GET /sports/mlb/:id?teamId=N` | `SportsGameDetail`. Bypasses our cache on live games. |
 | `GET /sports/news` | `{ articles: SportsNewsArticle[] }` — NHL + MLB headlines merged newest-first, proxied from ESPN's public news API (edge-cached 10min). Powers the **News** sub-page. |
-| `GET /sports/stats` | `{ standings: SportsStandingGroup[], leaders: SportsLeaderList[] }` — NHL + MLB division standings plus a few league leaders (edge-cached 10min). Powers the **Stats** sub-page. Each upstream is best-effort; a bad response degrades to an empty section. |
+| `GET /sports/stats` | `{ standings: SportsStandingGroup[], leaders: SportsLeaderList[], seasons: { MLB: number } }` — NHL + MLB division standings plus a few league leaders (edge-cached 10min). Powers the **Stats** sub-page. Each upstream is best-effort; a bad response degrades to an empty section. MLB uses the Toronto calendar year as the season and falls back to the previous year when that year's standings have no games played (offseason); `seasons.MLB` says which season was served and the UI labels it "YYYY final". |
+
+Cached responses served from `caches.default` (`/sports`, `/sports/nhl/:id`,
+`/sports/mlb/:id`) are re-wrapped with the intended `cache-control` (today's
+short clamp, 300s otherwise): Cache API hits otherwise come back carrying the
+zone's Browser Cache TTL (`max-age=14400`).
+
+**Previous card in the MLB offseason.** The "previous" lookup scans the last
+14 days; when that is empty it falls back to the team's last final via
+`previousSchedule`, so a followed MLB team still shows its last game. The
+client labels a previous card older than 14 days "Offseason · Last game". When
+the user follows teams but no card exists, the Scores tab shows "No games today
+for your teams" instead of a blank page.
 
 The **Sports** tab has three sibling sub-pages behind a segmented control —
 **Scores** (default), **News**, **Stats** — all inside `/sports` so the bottom
@@ -69,7 +82,7 @@ nav and theming are identical across them.
 | `api-web.nhle.com/v1/standings/now` | NHL standings | 10min |
 | `statsapi.mlb.com/api/v1/standings?leagueId=103,104` | MLB standings | 10min |
 | `api-web.nhle.com/v1/skater-stats-leaders/current` | NHL points/goals leaders | 10min |
-| `statsapi.mlb.com/api/v1/stats/leaders` | MLB HR / batting-average leaders | 10min |
+| `statsapi.mlb.com/api/v1/stats/leaders?statGroup=hitting` | MLB HR / batting-average leaders. The response array is `leagueLeaders` (one entry per category + `statGroup`); only hitting entries are kept, one list per category | 10min |
 
 ## Data shape (selected fields)
 

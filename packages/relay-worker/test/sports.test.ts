@@ -6,7 +6,14 @@
 // schedule's abstractGameState. These tests pin that behavior.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fetchMock } from 'cloudflare:test';
-import { fetchMlbForTeam, pregameStartPassed, todayCacheMaxAge } from '../src/sports';
+import {
+  fetchMlbForTeam,
+  fetchMlbPrevious,
+  parseMlbLeaders,
+  pregameStartPassed,
+  todayCacheMaxAge,
+  withCacheControl,
+} from '../src/sports';
 
 const TOR = 141;
 
@@ -168,5 +175,147 @@ describe('todayCacheMaxAge browser-TTL clamp', () => {
   it('takes the nearest pre-game across several pending starts', () => {
     const ttl = todayCacheMaxAge([now + 3 * 60 * 60 * 1000, now + 10_000], 30);
     expect(ttl).toBeLessThanOrEqual(10);
+  });
+});
+
+// statsapi /stats/leaders returns `leagueLeaders` (the old parser read
+// `leaderCategories`, the query-param name, and so produced zero MLB
+// leaders). battingAverage also comes back once per stat group; only the
+// hitting list is "Batting Avg".
+describe('parseMlbLeaders', () => {
+  const leader = (name: string, value: string, rank = 1) => ({
+    rank,
+    value,
+    person: { fullName: name },
+    team: { name: 'Toronto Blue Jays' },
+  });
+
+  it('reads leagueLeaders and keeps one hitting list per category', () => {
+    const lists = parseMlbLeaders({
+      leagueLeaders: [
+        { leaderCategory: 'homeRuns', statGroup: 'hitting', leaders: [leader('Slugger', '45')] },
+        { leaderCategory: 'battingAverage', statGroup: 'pitching', leaders: [leader('Pitcher', '.190')] },
+        { leaderCategory: 'battingAverage', statGroup: 'hitting', leaders: [leader('Hitter', '.316')] },
+        { leaderCategory: 'battingAverage', statGroup: 'catching', leaders: [leader('Catcher', '.250')] },
+      ],
+    });
+    expect(lists.map((l) => l.category)).toEqual(['Home Runs', 'Batting Avg']);
+    expect(lists[1]!.rows[0]).toEqual({
+      rank: 1,
+      name: 'Hitter',
+      team: 'Toronto Blue Jays',
+      value: '.316',
+    });
+    expect(lists.every((l) => l.league === 'MLB')).toBe(true);
+  });
+
+  it('caps each list at five rows and tolerates a garbage payload', () => {
+    const many = Array.from({ length: 8 }, (_, i) => leader(`P${i}`, String(40 - i), i + 1));
+    const lists = parseMlbLeaders({
+      leagueLeaders: [{ leaderCategory: 'homeRuns', statGroup: 'hitting', leaders: many }],
+    });
+    expect(lists[0]!.rows).toHaveLength(5);
+    expect(parseMlbLeaders(null)).toEqual([]);
+    expect(parseMlbLeaders({ leaderCategories: [] })).toEqual([]);
+  });
+});
+
+// In the MLB offseason the 14-day schedule window is empty, which left a
+// followed MLB team with no card at all. fetchMlbPrevious now falls back
+// to the team's previousSchedule (last games of the most recent season).
+describe('fetchMlbPrevious offseason fallback', () => {
+  const finalGame = (pk: number, date: string) => ({
+    gamePk: pk,
+    gameDate: `${date}T19:07:00Z`,
+    officialDate: date,
+    gameType: 'R',
+    status: { abstractGameState: 'Final', detailedState: 'Final' },
+    teams: {
+      home: {
+        team: { id: 141, name: 'Toronto Blue Jays', abbreviation: 'TOR' },
+        leagueRecord: { wins: 77, losses: 85 },
+        score: 5,
+      },
+      away: {
+        team: { id: 139, name: 'Tampa Bay Rays', abbreviation: 'TB' },
+        leagueRecord: { wins: 80, losses: 82 },
+        score: 3,
+      },
+    },
+    venue: { name: 'Rogers Centre' },
+  });
+
+  it('uses the 14-day window when it has a final (no fallback call)', async () => {
+    fetchMock
+      .get('https://statsapi.mlb.com')
+      .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
+      .reply(200, { dates: [{ date: '2026-08-05', games: [finalGame(800001, '2026-08-05')] }] }, {
+        headers: { 'content-type': 'application/json' },
+      });
+    const g = await fetchMlbPrevious('141', '2026-08-07');
+    expect(g?.id).toBe('800001');
+  });
+
+  it('falls back to the last final of the previous season when the window is empty', async () => {
+    fetchMock
+      .get('https://statsapi.mlb.com')
+      .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
+      .reply(200, { dates: [] }, { headers: { 'content-type': 'application/json' } });
+    fetchMock
+      .get('https://statsapi.mlb.com')
+      .intercept({ path: (p) => p.startsWith('/api/v1/teams/141') && p.includes('previousSchedule') })
+      .reply(
+        200,
+        {
+          teams: [
+            {
+              id: 141,
+              previousGameSchedule: {
+                dates: [
+                  { date: '2026-09-26', games: [finalGame(800010, '2026-09-26')] },
+                  { date: '2026-09-27', games: [finalGame(800011, '2026-09-27')] },
+                ],
+              },
+            },
+          ],
+        },
+        { headers: { 'content-type': 'application/json' } },
+      );
+    const g = await fetchMlbPrevious('141', '2026-12-04');
+    expect(g).not.toBeNull();
+    expect(g!.id).toBe('800011');
+    expect(g!.status).toBe('final');
+    expect(g!.homeTeam.abbr).toBe('TOR');
+    expect(g!.homeTeam.score).toBe(5);
+    // Record comes from the side-level leagueRecord fallback.
+    expect(g!.homeTeam.record).toBe('77-85');
+  });
+
+  it('returns null when neither source has a final', async () => {
+    fetchMock
+      .get('https://statsapi.mlb.com')
+      .intercept({ path: (p) => p.startsWith('/api/v1/schedule') })
+      .reply(200, { dates: [] }, { headers: { 'content-type': 'application/json' } });
+    fetchMock
+      .get('https://statsapi.mlb.com')
+      .intercept({ path: (p) => p.startsWith('/api/v1/teams/141') })
+      .reply(200, { teams: [{ id: 141 }] }, { headers: { 'content-type': 'application/json' } });
+    expect(await fetchMlbPrevious('141', '2026-12-04')).toBeNull();
+  });
+});
+
+// Cache API hits came back with the zone's Browser Cache TTL
+// (max-age=14400); cached returns are re-wrapped with the intended value.
+describe('withCacheControl', () => {
+  it('overrides cache-control and keeps body, status and other headers', async () => {
+    const cached = new Response('{"ok":true}', {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=14400' },
+    });
+    const out = withCacheControl(cached, 'public, max-age=30');
+    expect(out.headers.get('cache-control')).toBe('public, max-age=30');
+    expect(out.headers.get('content-type')).toBe('application/json');
+    expect(out.status).toBe(200);
+    expect(await out.json()).toEqual({ ok: true });
   });
 });
