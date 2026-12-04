@@ -383,7 +383,12 @@ export function sportsRoutes() {
             : 'public, max-age=300',
       },
     });
-    if (!hasLive) {
+    // Never cache a snapshot where a followed team came back with
+    // neither a game nor a previous result: in practice that's a failed
+    // upstream call (both lookups return null on error), and caching it
+    // pinned an all-empty feed for that day. Recomputing is cheap — the
+    // upstream calls are edge-cached on their own.
+    if (!hasLive && !items.some((i) => i.current === null && i.previous === null)) {
       c.executionCtx.waitUntil(cache.put(cacheKey, resp.clone()));
     }
     return resp;
@@ -1106,8 +1111,11 @@ async function fetchNhlForTeam(
     // can sit on "PRE" minutes after puck drop — so we no longer
     // trust it for status / score. The overlay below pulls those
     // from gamecenter, which is the canonical live source.
+    // `week/{ymd}` is the 7 days STARTING at ymd. It used to be
+    // `week/now`, which starts today, so picking an earlier day in the
+    // day strip (e.g. Wednesday's game on a Friday) never found it.
     const r = await fetch(
-      `https://api-web.nhle.com/v1/club-schedule/${abbr}/week/now`,
+      `https://api-web.nhle.com/v1/club-schedule/${abbr}/week/${ymd}`,
       { cf: { cacheTtl: 30 } } as RequestInit,
     );
     if (!r.ok) return null;
