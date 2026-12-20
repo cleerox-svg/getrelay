@@ -16,6 +16,10 @@ on:
       - ".github/workflows/deploy-ui.yml"
   workflow_dispatch: {}
 
+# Least privilege for the GITHUB_TOKEN; jobs that need more declare it.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-relay-ui
   cancel-in-progress: false
@@ -28,23 +32,27 @@ env:
 
 jobs:
   deploy:
+    # workflow_dispatch can target any branch; production deploys run from
+    # main only.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           # See deploy-worker.yml — explicit token guards against the
           # empty-extraheader auth path that fails the initial fetch.
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 9.15.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm

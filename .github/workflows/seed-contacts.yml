@@ -8,39 +8,51 @@ on:
         required: true
         default: "0002_seed_contacts.sql"
 
+# Least privilege for the GITHUB_TOKEN; jobs that need more declare it.
+permissions:
+  contents: read
+
 concurrency:
   group: seed-contacts
   cancel-in-progress: false
 
 jobs:
   apply:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 9.15.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Apply ${{ inputs.file }} to remote D1
+      - name: Apply SQL file to remote D1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_RELAY_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SQL_FILE: ${{ inputs.file }}
         run: |
           set -euo pipefail
-          path="packages/relay-worker/migrations/${{ inputs.file }}"
+          # Input arrives via env (never interpolated into the script) and must
+          # be a bare .sql filename: no path separators, no traversal.
+          [[ "$SQL_FILE" =~ ^[A-Za-z0-9_.-]+\.sql$ && "$SQL_FILE" != *..* ]] \
+            || { echo "::error::Invalid file name"; exit 1; }
+          path="packages/relay-worker/migrations/${SQL_FILE}"
           [ -f "$path" ] || { echo "::error::File $path not found"; exit 1; }
           echo "Applying $path to relay-db (remote)…"
           pnpm --filter @relay/worker exec wrangler d1 execute relay-db \
             --remote \
-            --file="migrations/${{ inputs.file }}"
+            --file="migrations/${SQL_FILE}"
