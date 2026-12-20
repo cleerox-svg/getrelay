@@ -4,6 +4,7 @@ import type { Env } from './env';
 import { generatePin } from './pin';
 import { signJwt, verifyJwt, type JwtClaims } from './lib/jwt';
 import { makeSessionCookie, clearSessionCookie, readSessionCookie } from './lib/cookies';
+import { cookieAuthPostRejection } from './lib/origins';
 
 const SESSION_TTL_DAYS = 30;
 const SESSION_TTL_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
@@ -65,6 +66,13 @@ export function authRoutes() {
   // token through the platform's Google Sign-In and POSTs it here; we
   // verify it and mint the exact same session cookie the web flow does.
   app.post('/auth/google/native', async (c) => {
+    // Login-CSRF guard: JSON content type + allowlisted Origin (see
+    // cookieAuthPostRejection). The native app calls this with WebView fetch
+    // from APP_URL (or capacitor://localhost / https://localhost when the
+    // bundle is served locally), which always sends both.
+    const rejected = cookieAuthPostRejection(c.env, c.req.raw);
+    if (rejected) return c.json({ error: rejected.error }, rejected.status);
+
     const body = await c.req.json<{ idToken?: string }>().catch(() => null);
     const idToken = body?.idToken;
     if (!idToken) return c.json({ error: 'missing_id_token' }, 400);
@@ -107,6 +115,10 @@ export function authRoutes() {
   });
 
   app.post('/auth/signout', async (c) => {
+    // Same guard: stops a cross-site page from forcing a logout.
+    const rejected = cookieAuthPostRejection(c.env, c.req.raw);
+    if (rejected) return c.json({ error: rejected.error }, rejected.status);
+
     const user = await readAuthedUser(c.env, c.req.raw);
     if (user) {
       await c.env.DB.prepare(`UPDATE sessions SET revoked = 1 WHERE jwt_id = ?`)
@@ -189,10 +201,22 @@ async function findOrCreateUser(
   ).bind(email).first<{ id: string; is_admin: number }>();
   if (pending) {
     const nextAdmin = adminFlag || pending.is_admin ? 1 : 0;
-    await env.DB.prepare(
-      `UPDATE users SET google_sub = ?, is_admin = ? WHERE id = ?`,
+    // Only claim the row if it is still pending: a concurrent sign-in may
+    // have adopted it between the SELECT and here.
+    const claim = await env.DB.prepare(
+      `UPDATE users SET google_sub = ?, is_admin = ?
+       WHERE id = ? AND google_sub LIKE 'pending:%'`,
     ).bind(g.id, nextAdmin, pending.id).run();
-    return pending.id;
+    if ((claim.meta.changes ?? 0) === 1) return pending.id;
+
+    // Lost the race. If the winner was this same Google account (double
+    // submit), the row is ours; otherwise the email is taken by another
+    // account and this sign-in must not proceed.
+    const winner = await env.DB.prepare(
+      `SELECT id FROM users WHERE google_sub = ?`,
+    ).bind(g.id).first<{ id: string }>();
+    if (winner) return winner.id;
+    throw new Error('pending_claim_lost');
   }
 
   // 3) Brand-new sign-up. We deliberately don't persist the Google

@@ -6,6 +6,10 @@
 //      (admin allowlist, pre-seeded row claim) are case/space-insensitive;
 //      the web OAuth callback fails closed without a matching state cookie.
 //   3. /ws refuses WebSocket upgrades from origins outside the allowlist.
+//   4. Cookie-setting /auth POSTs (native sign-in, signout) require an
+//      allowlisted Origin and an application/json body (login CSRF), the
+//      dev LAN-IP origin match is anchored, and a pre-seeded row is claimed
+//      only while it is still pending.
 // Runs inside workerd via @cloudflare/vitest-pool-workers; fetchMock blocks
 // all real network.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +20,7 @@ import { signJwt } from '../src/lib/jwt';
 import { isAllowedPushEndpoint } from '../src/lib/push-endpoint';
 import { isDeadSubscription, sendPush } from '../src/lib/web-push';
 import { isAdminEmail, normalizeEmail, webGoogleProfile } from '../src/auth';
-import { isAllowedWsOrigin } from '../src/lib/origins';
+import { isAllowedCorsOrigin, isAllowedWsOrigin } from '../src/lib/origins';
 
 const DAY = 24 * 3600 * 1000;
 const baseEnv = env as unknown as Env;
@@ -313,7 +317,7 @@ describe('Google sign-in email handling', () => {
     });
     const res = await request('/auth/google/native', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', Origin: testEnv.APP_URL },
       body: JSON.stringify({ idToken: 'tok' }),
     });
     expect(res.status).toBe(200);
@@ -333,7 +337,7 @@ describe('Google sign-in email handling', () => {
     });
     const res = await request('/auth/google/native', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', Origin: testEnv.APP_URL },
       body: JSON.stringify({ idToken: 'tok' }),
     });
     expect(res.status).toBe(401);
@@ -380,5 +384,149 @@ describe('/ws Origin check', () => {
     expect(isAllowedWsOrigin(prod, 'http://192.168.1.5:5173')).toBe(false);
     expect(isAllowedWsOrigin(prod, 'null')).toBe(false);
     expect(isAllowedWsOrigin(prod, null)).toBe(false);
+  });
+});
+
+describe('cookie-setting /auth POSTs (login CSRF)', () => {
+  function mockTokenInfo(info: Record<string, unknown>): void {
+    fetchMock
+      .get('https://oauth2.googleapis.com')
+      .intercept({ path: (p: string) => p.startsWith('/tokeninfo'), method: 'GET' })
+      .reply(200, JSON.stringify(info), { headers: { 'content-type': 'application/json' } });
+  }
+  const body = JSON.stringify({ idToken: 'attacker-token' });
+
+  it('rejects a text/plain native sign-in (cross-site form POST) without calling Google', async () => {
+    const res = await request('/auth/google/native', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', Origin: testEnv.APP_URL },
+      body,
+    });
+    expect(res.status).toBe(415);
+    expect(res.headers.get('Set-Cookie') ?? '').not.toContain('relay_session=');
+  });
+
+  it('rejects form-encoded and missing content types', async () => {
+    for (const ct of ['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', '']) {
+      const headers: Record<string, string> = { Origin: testEnv.APP_URL };
+      if (ct) headers['content-type'] = ct;
+      const res = await request('/auth/google/native', { method: 'POST', headers, body });
+      expect(res.status, ct).toBe(415);
+    }
+  });
+
+  it('rejects a foreign or missing Origin even with a JSON body', async () => {
+    for (const origin of ['https://evil.example.com', 'null', undefined]) {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (origin) headers.Origin = origin;
+      const res = await request('/auth/google/native', { method: 'POST', headers, body });
+      expect(res.status, String(origin)).toBe(403);
+      expect(res.headers.get('Set-Cookie') ?? '').not.toContain('relay_session=');
+    }
+  });
+
+  it('accepts a legitimate native request (JSON with charset, Capacitor origin)', async () => {
+    for (const [i, origin] of ['capacitor://localhost', 'https://localhost', testEnv.APP_URL].entries()) {
+      mockTokenInfo({
+        aud: 'test-client-id',
+        iss: 'https://accounts.google.com',
+        sub: `google-sub-native-${i}`,
+        email: `native${i}@example.com`,
+        email_verified: true,
+        name: 'Native',
+      });
+      const res = await request('/auth/google/native', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json; charset=utf-8', Origin: origin },
+        body: JSON.stringify({ idToken: 'tok' }),
+      });
+      expect(res.status, origin).toBe(200);
+      expect(res.headers.get('Set-Cookie') ?? '').toContain('relay_session=');
+    }
+  });
+
+  it('applies the same guard to /auth/signout', async () => {
+    const foreign = await request('/auth/signout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Origin: 'https://evil.example.com', Cookie: cookie },
+    });
+    expect(foreign.status).toBe(403);
+    const plain = await request('/auth/signout', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', Origin: testEnv.APP_URL, Cookie: cookie },
+    });
+    expect(plain.status).toBe(415);
+    // The session must still be live after both refusals.
+    const row = await baseEnv.DB.prepare(`SELECT revoked FROM sessions WHERE jwt_id = ?`)
+      .bind(USER.jti)
+      .first<{ revoked: number }>();
+    expect(row?.revoked).toBe(0);
+    // Legit call (no cookie, so no session is touched) clears the cookie.
+    const ok = await request('/auth/signout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Origin: testEnv.APP_URL },
+    });
+    expect(ok.status).toBe(204);
+  });
+
+  it('does not re-claim a pre-seeded row another account already adopted', async () => {
+    await baseEnv.DB.prepare(
+      `INSERT INTO users (id, google_sub, email, pin, display_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+      .bind('seeded-race', 'pending:race@example.com', 'race@example.com', 'PINRACE1', 'Race', Date.now())
+      .run();
+    // Simulate the race: another Google account claimed the row after our
+    // SELECT would have seen it pending. The guarded UPDATE must not apply.
+    const r = await baseEnv.DB.prepare(
+      `UPDATE users SET google_sub = ? WHERE id = ? AND google_sub LIKE 'pending:%'`,
+    )
+      .bind('google-sub-winner', 'seeded-race')
+      .run();
+    expect(r.meta.changes).toBe(1);
+    const again = await baseEnv.DB.prepare(
+      `UPDATE users SET google_sub = ? WHERE id = ? AND google_sub LIKE 'pending:%'`,
+    )
+      .bind('google-sub-loser', 'seeded-race')
+      .run();
+    expect(again.meta.changes).toBe(0);
+    const row = await baseEnv.DB.prepare(`SELECT google_sub FROM users WHERE id = ?`)
+      .bind('seeded-race')
+      .first<{ google_sub: string }>();
+    expect(row?.google_sub).toBe('google-sub-winner');
+  });
+});
+
+describe('dev LAN-IP CORS origins', () => {
+  const dev = () => ({ ...testEnv, AUTH_COOKIE_DOMAIN: '' });
+
+  it('accepts real private IPv4 origins with an optional port in dev', () => {
+    for (const o of [
+      'http://192.168.1.5:5173',
+      'https://10.0.0.2',
+      'http://172.16.4.20:8787',
+      'http://172.31.255.1',
+    ]) {
+      expect(isAllowedCorsOrigin(dev(), o), o).toBe(true);
+    }
+  });
+
+  it('rejects lookalike hosts and non-private ranges', () => {
+    for (const o of [
+      'https://10.evil.com',
+      'https://192.168.evil.com',
+      'https://172.16.0.1.evil.com',
+      'https://10.0.0.1.evil.com:443',
+      'http://172.32.0.1',
+      'http://10.0.0.1/path',
+      'http://10.0.0.1:5173@evil.com',
+    ]) {
+      expect(isAllowedCorsOrigin(dev(), o), o).toBe(false);
+    }
+  });
+
+  it('never allows LAN origins in production', () => {
+    const prod = { ...testEnv, AUTH_COOKIE_DOMAIN: '.averrow.com' };
+    expect(isAllowedCorsOrigin(prod, 'http://192.168.1.5:5173')).toBe(false);
   });
 });
