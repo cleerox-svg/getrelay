@@ -15,7 +15,7 @@
     "test:migrations": "bash scripts/test-migrations.sh"
   },
   "dependencies": {
-    "@hono/oauth-providers": "^0.6.0",
+    "@hono/oauth-providers": "^0.8.6",
     "hono": "^4.13.27"
   },
   "devDependencies": {

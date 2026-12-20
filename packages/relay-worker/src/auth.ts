@@ -40,14 +40,15 @@ export function authRoutes() {
   });
 
   app.get('/auth/google/callback', async (c) => {
-    const googleUser = c.get('user-google') as
-      | { id: string; email: string; name: string; picture: string; verified_email: boolean }
-      | undefined;
-    if (!googleUser || !googleUser.email) {
+    // Same bar as the native flow below: a Google account whose email is
+    // not verified must not be able to claim a pre-seeded row or match an
+    // ADMIN_EMAILS entry by that address.
+    const profile = webGoogleProfile(c.get('user-google'));
+    if (!profile) {
       return c.text('Google auth failed', 401);
     }
 
-    const { cookie, isNew } = await createSession(c.env, googleUser);
+    const { cookie, isNew } = await createSession(c.env, profile);
     c.header('Set-Cookie', cookie);
 
     // Redirect: new users to /onboarding, returning to /chats
@@ -164,7 +165,8 @@ async function findOrCreateUser(
   env: Env,
   g: { id: string; email: string; name: string; picture: string },
 ): Promise<string> {
-  const adminFlag = isAdminEmail(env, g.email) ? 1 : 0;
+  const email = normalizeEmail(g.email);
+  const adminFlag = isAdminEmail(env, email) ? 1 : 0;
 
   // 1) Exact match on google_sub — returning user.
   const existing = await env.DB.prepare(
@@ -183,8 +185,8 @@ async function findOrCreateUser(
   //    adopt it. PIN + contact links from the seed survive intact.
   const pending = await env.DB.prepare(
     `SELECT id, is_admin FROM users
-     WHERE email = ? AND google_sub LIKE 'pending:%'`,
-  ).bind(g.email).first<{ id: string; is_admin: number }>();
+     WHERE lower(trim(email)) = ? AND google_sub LIKE 'pending:%'`,
+  ).bind(email).first<{ id: string; is_admin: number }>();
   if (pending) {
     const nextAdmin = adminFlag || pending.is_admin ? 1 : 0;
     await env.DB.prepare(
@@ -232,7 +234,35 @@ export function isAdminEmail(env: Env, email: string): boolean {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter((e) => e.length > 0);
-  return list.includes(email.toLowerCase());
+  return list.includes(normalizeEmail(email));
+}
+
+// Emails are compared case- and whitespace-insensitively everywhere (admin
+// allowlist, pre-seeded row claim): Google may return a different casing
+// than the one an operator typed into ADMIN_EMAILS or the seed SQL.
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+// Validates the profile @hono/oauth-providers puts on `user-google` after
+// the web redirect flow. Returns null unless Google says the email is
+// verified (`verified_email` from the userinfo endpoint; `email_verified`
+// accepted too, as the native tokeninfo flow uses) and id + email exist.
+export function webGoogleProfile(
+  u: unknown,
+): { id: string; email: string; name: string; picture: string } | null {
+  if (!u || typeof u !== 'object') return null;
+  const r = u as Record<string, unknown>;
+  const verified =
+    r.verified_email === true ||
+    r.email_verified === true ||
+    r.email_verified === 'true';
+  if (!verified) return null;
+  if (typeof r.id !== 'string' || r.id.length === 0) return null;
+  if (typeof r.email !== 'string' || normalizeEmail(r.email).length === 0) return null;
+  const name = typeof r.name === 'string' && r.name.length > 0 ? r.name : r.email;
+  const picture = typeof r.picture === 'string' ? r.picture : '';
+  return { id: r.id, email: r.email, name, picture };
 }
 
 async function isFirstLogin(env: Env, userId: string): Promise<boolean> {

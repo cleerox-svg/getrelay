@@ -136,8 +136,8 @@ importers:
   packages/relay-worker:
     dependencies:
       '@hono/oauth-providers':
-        specifier: ^0.6.0
-        version: 0.6.2(hono@4.13.27)
+        specifier: ^0.8.6
+        version: 0.8.8(hono@4.13.27)
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -1069,11 +1069,11 @@ packages:
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
 
-  '@hono/oauth-providers@0.6.2':
-    resolution: {integrity: sha512-Uo2Lf+GnaPGebkC4GUQMRD9spIKonav/gWwSapEJhCKQjq1WVxTLIlCykNRhJtcizPCPc6OAV3A9RAYk0kX9XQ==}
+  '@hono/oauth-providers@0.8.8':
+    resolution: {integrity: sha512-euwVPs3KChd8LLQC5j8feGBudpHvjklCVY2j9ErftEVuTq95PWGlDeSJkTqbXdRDMYqm0XvA1wmdpV7eQpaZ8w==}
     engines: {node: '>=18.4.0'}
     peerDependencies:
-      hono: '>=3.*'
+      hono: '>=3.0.0'
 
   '@hutson/parse-repository-url@3.0.2':
     resolution: {integrity: sha512-H9XAx3hc0BQHY6l+IFSWHDySypcXsvsuLhgYLUGywmJ5pswRVQJUHpOsobnLYp2ZUaUlKiKDrgWWhosOwAEM8Q==}
@@ -4806,7 +4806,7 @@ snapshots:
 
   '@fastify/busboy@2.1.1': {}
 
-  '@hono/oauth-providers@0.6.2(hono@4.13.27)':
+  '@hono/oauth-providers@0.8.8(hono@4.13.27)':
     dependencies:
       hono: 4.13.27
 
