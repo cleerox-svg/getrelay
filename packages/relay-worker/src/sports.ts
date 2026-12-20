@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { readAuthedUser } from './auth';
-import { sendPush, type VapidKeys } from './lib/web-push';
+import { isDeadSubscription, sendPush, type VapidKeys } from './lib/web-push';
 import {
   fcmConfigured,
   sendFcm,
@@ -1987,7 +1987,7 @@ async function broadcastSportsPush(
             // on Chrome/Android — the default TTL is 24h).
             { urgency: 'high', ttlSeconds },
           );
-          if (r.status === 404 || r.status === 410) dead.push(s.endpoint);
+          if (isDeadSubscription(r)) dead.push(s.endpoint);
         } catch (err) {
           console.warn('sports: push failed', err);
         }

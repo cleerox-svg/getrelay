@@ -1,7 +1,14 @@
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { readAuthedUser } from './auth';
-import { sendPush, type PushSubscription, type VapidKeys, type SendResult } from './lib/web-push';
+import {
+  isDeadSubscription,
+  sendPush,
+  type PushSubscription,
+  type VapidKeys,
+  type SendResult,
+} from './lib/web-push';
+import { isAllowedPushEndpoint } from './lib/push-endpoint';
 import {
   fcmConfigured,
   pruneDeadTokens,
@@ -36,6 +43,15 @@ export function pushRoutes() {
     ) {
       return c.json({ error: 'bad_subscription' }, 400);
     }
+    // The worker later POSTs to this URL, so only real browser push services
+    // are accepted (see lib/push-endpoint.ts). Keys are short base64url.
+    if (
+      !isAllowedPushEndpoint(body.endpoint) ||
+      body.keys.p256dh.length > 256 ||
+      body.keys.auth.length > 256
+    ) {
+      return c.json({ error: 'bad_subscription' }, 400);
+    }
 
     await c.env.DB.prepare(
       `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
@@ -52,10 +68,10 @@ export function pushRoutes() {
   });
 
   // POST /me/push/test — fires a synchronous test push to every
-  // subscription this user has and returns the raw push-service results
-  // (status + first 400 chars of body). Surfaces what the push service
-  // is actually saying so we can diagnose Android-vs-iOS issues from
-  // the UI without server logs.
+  // subscription this user has and returns, per subscription, the push
+  // service host and HTTP status (0 = not sent). The push service's response
+  // body is never returned: the endpoint is client-supplied, so echoing it
+  // would turn this route into a read primitive for whatever it points at.
   app.post('/me/push/test', async (c) => {
     const me = await readAuthedUser(c.env, c.req.raw);
     if (!me) return c.json({ error: 'unauthorized' }, 401);
@@ -89,28 +105,29 @@ export function pushRoutes() {
             keys,
           );
           return {
-            endpointHost: new URL(s.endpoint).host,
+            endpointHost: safeHost(s.endpoint),
             status: r.status,
             ok: r.ok,
-            body: r.body,
+            refused: r.refused === true,
           };
-        } catch (err) {
+        } catch {
           return {
             endpointHost: safeHost(s.endpoint),
             status: 0,
             ok: false,
-            body: String(err).slice(0, 400),
+            refused: false,
           };
         }
       }),
     );
 
     // Mirror pushToUser's cleanup: 404 / 410 means the push service has
-    // dropped the subscription. Delete from D1 so the next test only
-    // shows live endpoints.
+    // dropped the subscription, and a refused endpoint is not a push
+    // service at all. Delete from D1 so the next test only shows live
+    // endpoints.
     const dead = subs
       .map((s, i) => ({ endpoint: s.endpoint, r: results[i] }))
-      .filter((x) => x.r && (x.r.status === 404 || x.r.status === 410))
+      .filter((x) => x.r && isDeadSubscription(x.r))
       .map((x) => x.endpoint);
     if (dead.length > 0) {
       const placeholders = dead.map(() => '?').join(',');
@@ -331,9 +348,10 @@ async function webPushToUser(env: Env, userId: string, payload: unknown): Promis
     }
   }
 
-  // Drop subscriptions the push service says are gone (404/410). The
-  // browser revoked them or the user uninstalled the PWA.
-  const dead = results.filter((r) => r.status === 404 || r.status === 410).map((r) => r.endpoint);
+  // Drop subscriptions the push service says are gone (404/410) — the
+  // browser revoked them or the user uninstalled the PWA — and any whose
+  // endpoint is not an allowed push service.
+  const dead = results.filter(isDeadSubscription).map((r) => r.endpoint);
   if (dead.length > 0) {
     const placeholders = dead.map(() => '?').join(',');
     await env.DB.prepare(
