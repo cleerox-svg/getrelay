@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Env } from './env';
 import { authRoutes, readAuthedUser } from './auth';
+import { isAllowedCorsOrigin, isAllowedWsOrigin } from './lib/origins';
 import { avatarsRoutes } from './avatars';
 import { blocksRoutes } from './blocks';
 import { meRoutes } from './me';
@@ -26,19 +27,7 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use('*', async (c, next) => {
   const cb = cors({
-    origin: (origin) => {
-      if (!origin) return null;
-      const allowed = new Set([c.env.APP_URL, 'http://localhost:5173', 'http://localhost:8787']);
-      if (allowed.has(origin)) return origin;
-      // dev-only: allow LAN IPs (Pixel testing) when not in production
-      if (
-        !c.env.AUTH_COOKIE_DOMAIN &&
-        /^https?:\/\/(?:192\.168|10|172\.(?:1[6-9]|2\d|3[01]))\./.test(origin)
-      ) {
-        return origin;
-      }
-      return null;
-    },
+    origin: (origin) => (isAllowedCorsOrigin(c.env, origin) ? origin : null),
     credentials: true,
     // PUT is needed for /me/sports/subs (replace-all team list). Without
     // it the browser preflight reports PUT as not allowed and the actual
@@ -74,6 +63,9 @@ app.route('/', statusRoutes());
 app.get('/ws', async (c) => {
   if (c.req.header('Upgrade') !== 'websocket') {
     return c.text('expected upgrade', 426);
+  }
+  if (!isAllowedWsOrigin(c.env, c.req.header('Origin'))) {
+    return c.text('forbidden origin', 403);
   }
   const me = await readAuthedUser(c.env, c.req.raw);
   if (!me) return c.text('unauthorized', 401);

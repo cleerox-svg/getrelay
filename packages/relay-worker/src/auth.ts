@@ -4,6 +4,7 @@ import type { Env } from './env';
 import { generatePin } from './pin';
 import { signJwt, verifyJwt, type JwtClaims } from './lib/jwt';
 import { makeSessionCookie, clearSessionCookie, readSessionCookie } from './lib/cookies';
+import { cookieAuthPostRejection } from './lib/origins';
 
 const SESSION_TTL_DAYS = 30;
 const SESSION_TTL_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
@@ -40,14 +41,15 @@ export function authRoutes() {
   });
 
   app.get('/auth/google/callback', async (c) => {
-    const googleUser = c.get('user-google') as
-      | { id: string; email: string; name: string; picture: string; verified_email: boolean }
-      | undefined;
-    if (!googleUser || !googleUser.email) {
+    // Same bar as the native flow below: a Google account whose email is
+    // not verified must not be able to claim a pre-seeded row or match an
+    // ADMIN_EMAILS entry by that address.
+    const profile = webGoogleProfile(c.get('user-google'));
+    if (!profile) {
       return c.text('Google auth failed', 401);
     }
 
-    const { cookie, isNew } = await createSession(c.env, googleUser);
+    const { cookie, isNew } = await createSession(c.env, profile);
     c.header('Set-Cookie', cookie);
 
     // Redirect: new users to /onboarding, returning to /chats
@@ -64,6 +66,13 @@ export function authRoutes() {
   // token through the platform's Google Sign-In and POSTs it here; we
   // verify it and mint the exact same session cookie the web flow does.
   app.post('/auth/google/native', async (c) => {
+    // Login-CSRF guard: JSON content type + allowlisted Origin (see
+    // cookieAuthPostRejection). The native app calls this with WebView fetch
+    // from APP_URL (or capacitor://localhost / https://localhost when the
+    // bundle is served locally), which always sends both.
+    const rejected = cookieAuthPostRejection(c.env, c.req.raw);
+    if (rejected) return c.json({ error: rejected.error }, rejected.status);
+
     const body = await c.req.json<{ idToken?: string }>().catch(() => null);
     const idToken = body?.idToken;
     if (!idToken) return c.json({ error: 'missing_id_token' }, 400);
@@ -106,6 +115,10 @@ export function authRoutes() {
   });
 
   app.post('/auth/signout', async (c) => {
+    // Same guard: stops a cross-site page from forcing a logout.
+    const rejected = cookieAuthPostRejection(c.env, c.req.raw);
+    if (rejected) return c.json({ error: rejected.error }, rejected.status);
+
     const user = await readAuthedUser(c.env, c.req.raw);
     if (user) {
       await c.env.DB.prepare(`UPDATE sessions SET revoked = 1 WHERE jwt_id = ?`)
@@ -164,7 +177,8 @@ async function findOrCreateUser(
   env: Env,
   g: { id: string; email: string; name: string; picture: string },
 ): Promise<string> {
-  const adminFlag = isAdminEmail(env, g.email) ? 1 : 0;
+  const email = normalizeEmail(g.email);
+  const adminFlag = isAdminEmail(env, email) ? 1 : 0;
 
   // 1) Exact match on google_sub — returning user.
   const existing = await env.DB.prepare(
@@ -183,14 +197,26 @@ async function findOrCreateUser(
   //    adopt it. PIN + contact links from the seed survive intact.
   const pending = await env.DB.prepare(
     `SELECT id, is_admin FROM users
-     WHERE email = ? AND google_sub LIKE 'pending:%'`,
-  ).bind(g.email).first<{ id: string; is_admin: number }>();
+     WHERE lower(trim(email)) = ? AND google_sub LIKE 'pending:%'`,
+  ).bind(email).first<{ id: string; is_admin: number }>();
   if (pending) {
     const nextAdmin = adminFlag || pending.is_admin ? 1 : 0;
-    await env.DB.prepare(
-      `UPDATE users SET google_sub = ?, is_admin = ? WHERE id = ?`,
+    // Only claim the row if it is still pending: a concurrent sign-in may
+    // have adopted it between the SELECT and here.
+    const claim = await env.DB.prepare(
+      `UPDATE users SET google_sub = ?, is_admin = ?
+       WHERE id = ? AND google_sub LIKE 'pending:%'`,
     ).bind(g.id, nextAdmin, pending.id).run();
-    return pending.id;
+    if ((claim.meta.changes ?? 0) === 1) return pending.id;
+
+    // Lost the race. If the winner was this same Google account (double
+    // submit), the row is ours; otherwise the email is taken by another
+    // account and this sign-in must not proceed.
+    const winner = await env.DB.prepare(
+      `SELECT id FROM users WHERE google_sub = ?`,
+    ).bind(g.id).first<{ id: string }>();
+    if (winner) return winner.id;
+    throw new Error('pending_claim_lost');
   }
 
   // 3) Brand-new sign-up. We deliberately don't persist the Google
@@ -232,7 +258,35 @@ export function isAdminEmail(env: Env, email: string): boolean {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter((e) => e.length > 0);
-  return list.includes(email.toLowerCase());
+  return list.includes(normalizeEmail(email));
+}
+
+// Emails are compared case- and whitespace-insensitively everywhere (admin
+// allowlist, pre-seeded row claim): Google may return a different casing
+// than the one an operator typed into ADMIN_EMAILS or the seed SQL.
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+// Validates the profile @hono/oauth-providers puts on `user-google` after
+// the web redirect flow. Returns null unless Google says the email is
+// verified (`verified_email` from the userinfo endpoint; `email_verified`
+// accepted too, as the native tokeninfo flow uses) and id + email exist.
+export function webGoogleProfile(
+  u: unknown,
+): { id: string; email: string; name: string; picture: string } | null {
+  if (!u || typeof u !== 'object') return null;
+  const r = u as Record<string, unknown>;
+  const verified =
+    r.verified_email === true ||
+    r.email_verified === true ||
+    r.email_verified === 'true';
+  if (!verified) return null;
+  if (typeof r.id !== 'string' || r.id.length === 0) return null;
+  if (typeof r.email !== 'string' || normalizeEmail(r.email).length === 0) return null;
+  const name = typeof r.name === 'string' && r.name.length > 0 ? r.name : r.email;
+  const picture = typeof r.picture === 'string' ? r.picture : '';
+  return { id: r.id, email: r.email, name, picture };
 }
 
 async function isFirstLogin(env: Env, userId: string): Promise<boolean> {

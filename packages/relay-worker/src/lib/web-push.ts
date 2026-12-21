@@ -6,6 +6,8 @@
 //
 // Uses only crypto.subtle so it runs in Workers without Node polyfills.
 
+import { isAllowedPushEndpoint } from './push-endpoint';
+
 export interface PushSubscription {
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -210,6 +212,16 @@ export interface SendResult {
   ok: boolean;
   endpoint: string;
   body?: string;
+  // True when the endpoint is not an allowed push service: nothing was
+  // sent, and the caller should delete the stored subscription.
+  refused?: boolean;
+}
+
+// Whether a send result means the stored subscription should be deleted:
+// the push service reports it gone (404 / 410), or the endpoint is not an
+// allowed push service (a row stored before the endpoint allowlist).
+export function isDeadSubscription(r: Pick<SendResult, 'status' | 'refused'>): boolean {
+  return r.refused === true || r.status === 404 || r.status === 410;
 }
 
 // RFC 8030 §5.3 urgency. Time-sensitive Relay notifications (chat
@@ -228,6 +240,11 @@ export async function sendPush(
   keys: VapidKeys,
   opts: SendOptions = {},
 ): Promise<SendResult> {
+  // Re-checked on every send, not only at subscribe time: rows stored before
+  // the allowlist existed must never be fetched.
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    return { status: 0, ok: false, endpoint: subscription.endpoint, refused: true };
+  }
   const ua_p256dh = b64urlDecode(subscription.keys.p256dh);
   const ua_auth = b64urlDecode(subscription.keys.auth);
   const payloadBytes = TE.encode(typeof payload === 'string' ? payload : JSON.stringify(payload));
@@ -255,6 +272,8 @@ export async function sendPush(
   const res = await fetch(subscription.endpoint, {
     method: 'POST',
     headers,
+    // Never follow a redirect off the push service.
+    redirect: 'manual',
     body: new Uint8Array(body), // copy so the fetch input is a plain BufferSource
   });
 
